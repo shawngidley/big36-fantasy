@@ -1,3 +1,5 @@
+import { DRAFT_DAYS, DRAFT_ORDER_DATE, LEAGUE_SIZE } from "./league-config";
+
 export type InauguralDraftDay = {
   id: string;
   dayNumber: number;
@@ -8,11 +10,21 @@ export type InauguralDraftDay = {
   pickRange: readonly [number, number];
 };
 
-export const inauguralDraftDays: readonly InauguralDraftDay[] = [
-  { id: "day-1", dayNumber: 1, weekday: "Monday", dateLabel: "August 24, 2026", dateKey: "2026-08-24", rounds: [1, 2], pickRange: [1, 72] },
-  { id: "day-2", dayNumber: 2, weekday: "Tuesday", dateLabel: "August 25, 2026", dateKey: "2026-08-25", rounds: [3, 4], pickRange: [73, 144] },
-  { id: "day-3", dayNumber: 3, weekday: "Wednesday", dateLabel: "August 26, 2026", dateKey: "2026-08-26", rounds: [5, 6], pickRange: [145, 216] },
-];
+const easternLabel = (dateKey: string) => {
+  const date = new Date(`${dateKey}T12:00:00-05:00`);
+  return { weekday: date.toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" }), dateLabel: date.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }) };
+};
+
+// Draft days come from VITE_DRAFT_DAYS (see shared/league-config); the default is the inaugural
+// August 24-26, 2026 schedule, two rounds a day. Pick ranges follow the league size.
+export const inauguralDraftDays: readonly InauguralDraftDay[] = DRAFT_DAYS.map((day, index) => ({
+  id: `day-${index + 1}`,
+  dayNumber: index + 1,
+  ...easternLabel(day.dateKey),
+  dateKey: day.dateKey,
+  rounds: day.rounds,
+  pickRange: [(day.rounds[0] - 1) * LEAGUE_SIZE + 1, day.rounds[1] * LEAGUE_SIZE] as const,
+}));
 
 const easternParts = (now: Date) => Object.fromEntries(new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -35,14 +47,15 @@ export function inauguralDraftWindow(now = new Date()) {
 }
 
 export function assertInauguralDraftOrderCanBePublished(now = new Date()) {
-  if (inauguralDraftEasternMoment(now).dateKey < "2026-08-23") throw new Error("The official randomized order is announced Sunday, August 23, 2026 (Eastern Time).");
+  if (inauguralDraftEasternMoment(now).dateKey < DRAFT_ORDER_DATE) throw new Error(`The official randomized order is announced ${easternLabel(DRAFT_ORDER_DATE).weekday}, ${easternLabel(DRAFT_ORDER_DATE).dateLabel} (Eastern Time).`);
 }
 
 export function assertInauguralDraftWindow(now = new Date()) {
   const window = inauguralDraftWindow(now);
   if (window.isOpen) return window.day!;
   if (window.day) throw new Error(`Drafting is open ${window.day.weekday}, ${window.day.dateLabel}, from 9:00 AM to 9:00 PM Eastern Time.`);
-  throw new Error("The inaugural draft is open only August 24–26, 2026, from 9:00 AM to 9:00 PM Eastern Time.");
+  const first = inauguralDraftDays[0]!; const last = inauguralDraftDays[inauguralDraftDays.length - 1]!;
+  throw new Error(first.dateKey === last.dateKey ? `The draft is open only ${first.weekday}, ${first.dateLabel}, from 9:00 AM to 9:00 PM Eastern Time.` : `The draft is open only ${first.dateLabel} through ${last.dateLabel}, from 9:00 AM to 9:00 PM Eastern Time.`);
 }
 
 export function assertInauguralDraftRoundIsOpen(roundNumber: number, now = new Date()) {

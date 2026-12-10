@@ -1,0 +1,104 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { parseDraftDays, postseasonWeekForDate, schoolIsInDraftPool } from "../shared/league-config";
+
+// The same code runs the regular 36 Football league (nothing set) and the 12-owner College
+// Football Playoff league (Dec 2026), which sets these in Vercel. The playoff values below are
+// the real ones: 12 owners, bracket revealed Dec 6, first round Dec 18-19, quarterfinals Dec 30
+// and Jan 1, semifinals Jan 14-15, final Jan 25.
+const playoffRounds = ["2026-12-18", "2026-12-30", "2027-01-14", "2027-01-25"];
+const playoffPool = ["Georgia", "Utah", "Notre Dame", "Wake Forest", "Texas", "Tennessee", "Miami", "BYU", "Indiana", "Texas Tech", "Iowa", "Boise State"];
+
+describe("postseasonWeekForDate", () => {
+  it("maps each playoff game date to its round, since CFBD files every postseason game as week 1", () => {
+    expect(postseasonWeekForDate("2026-12-18", playoffRounds)).toBe(1); // Friday first-round game
+    expect(postseasonWeekForDate("2026-12-19", playoffRounds)).toBe(1);
+    expect(postseasonWeekForDate("2026-12-30", playoffRounds)).toBe(2); // Fiesta Bowl
+    expect(postseasonWeekForDate("2027-01-01", playoffRounds)).toBe(2); // Cotton, Peach, Rose
+    expect(postseasonWeekForDate("2027-01-14", playoffRounds)).toBe(3); // Orange
+    expect(postseasonWeekForDate("2027-01-15", playoffRounds)).toBe(3); // Sugar
+    expect(postseasonWeekForDate("2027-01-25", playoffRounds)).toBe(4); // Las Vegas
+  });
+  it("never produces week 0: a game before the first round date is week 1, and no round dates means week 1", () => {
+    expect(postseasonWeekForDate("2026-12-17", playoffRounds)).toBe(1);
+    expect(postseasonWeekForDate("2026-12-20", [])).toBe(1);
+  });
+});
+
+describe("schoolIsInDraftPool", () => {
+  it("allows everything when no pool is configured (the regular league) and only the listed schools otherwise", () => {
+    expect(schoolIsInDraftPool("Ohio State", [])).toBe(true);
+    expect(schoolIsInDraftPool("Ohio State", playoffPool)).toBe(false);
+    expect(schoolIsInDraftPool("boise state", playoffPool)).toBe(true);
+    expect(schoolIsInDraftPool(" Texas Tech ", playoffPool)).toBe(true);
+  });
+});
+
+describe("parseDraftDays", () => {
+  it("defaults to the inaugural three-day August schedule and reads a one-day playoff draft", () => {
+    expect(parseDraftDays(undefined).map(day => `${day.dateKey}:${day.rounds[0]}-${day.rounds[1]}`)).toEqual(["2026-08-24:1-2", "2026-08-25:3-4", "2026-08-26:5-6"]);
+    expect(parseDraftDays("2026-12-13:1-6")).toEqual([{ dateKey: "2026-12-13", rounds: [1, 6] }]);
+    expect(parseDraftDays("2026-12-13:1-3; 2026-12-14:4-6")).toHaveLength(2);
+    expect(() => parseDraftDays("Dec 13")).toThrow(/YYYY-MM-DD:first-last/);
+  });
+});
+
+describe("league shape from the environment", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
+  it("with nothing set: 36 programs, 6 divisions, regular season, three draft days, 216 picks", async () => {
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    const schedule = await import("../shared/draft-schedule");
+    expect([config.LEAGUE_SIZE, config.DIVISION_COUNT, config.SEASON_TYPE, config.DRAFT_PICK_COUNT]).toEqual([36, 6, "regular", 216]);
+    expect(schedule.inauguralDraftDays.map(day => day.pickRange)).toEqual([[1, 72], [73, 144], [145, 216]]);
+    expect(schedule.inauguralDraftDays[0]).toMatchObject({ weekday: "Monday", dateLabel: "August 24, 2026" });
+  });
+
+  it("the playoff deployment: 12 programs, 2 divisions, postseason, one draft day of 72 picks, order published the day before", async () => {
+    vi.stubEnv("VITE_LEAGUE_SIZE", "12");
+    vi.stubEnv("VITE_SEASON_TYPE", "postseason");
+    vi.stubEnv("VITE_DRAFT_DAYS", "2026-12-13:1-6");
+    vi.stubEnv("VITE_POSTSEASON_ROUND_DATES", playoffRounds.join(","));
+    vi.stubEnv("VITE_DRAFT_SCHOOL_POOL", playoffPool.join(", "));
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    const schedule = await import("../shared/draft-schedule");
+    const { buildSerpentineTurns } = await import("./serpentine-draft");
+    const { reverseLotteryPositions } = await import("./draft-lottery");
+    expect([config.LEAGUE_SIZE, config.DIVISION_COUNT, config.SEASON_TYPE, config.DRAFT_PICK_COUNT, config.DRAFT_ORDER_DATE]).toEqual([12, 2, "postseason", 72, "2026-12-12"]);
+    expect(config.DRAFT_SCHOOL_POOL).toHaveLength(12);
+    expect(schedule.inauguralDraftDays).toEqual([expect.objectContaining({ dayNumber: 1, weekday: "Sunday", dateLabel: "December 13, 2026", rounds: [1, 6], pickRange: [1, 72] })]);
+    expect(() => schedule.assertInauguralDraftOrderCanBePublished(new Date("2026-12-11T20:00:00Z"))).toThrow(/Saturday, December 12, 2026/);
+    expect(() => schedule.assertInauguralDraftOrderCanBePublished(new Date("2026-12-12T20:00:00Z"))).not.toThrow();
+    expect(schedule.assertInauguralDraftWindow(new Date("2026-12-13T15:00:00Z")).rounds).toEqual([1, 6]);
+    expect(() => schedule.assertInauguralDraftWindow(new Date("2026-12-14T15:00:00Z"))).toThrow(/open only Sunday, December 13, 2026/);
+    const owners = Array.from({ length: 12 }, (_, index) => `owner-${index + 1}`);
+    const turns = buildSerpentineTurns(owners);
+    expect(turns).toHaveLength(72);
+    expect(turns[11]).toMatchObject({ globalPick: 12, roundNumber: 1, ownerId: "owner-12" });
+    expect(turns[12]).toMatchObject({ globalPick: 13, roundNumber: 2, ownerId: "owner-12" });
+    expect(() => buildSerpentineTurns(owners.slice(0, 11))).toThrow(/exactly 12/);
+    expect(reverseLotteryPositions(owners, 12)[0]).toEqual({ revealIndex: 1, draftPosition: 12, ownerId: "owner-12" });
+  });
+
+  it("the playoff deployment's loop: every postseason game maps to its round and the gameday window is always open", async () => {
+    vi.stubEnv("VITE_SEASON_TYPE", "postseason");
+    vi.stubEnv("VITE_POSTSEASON_ROUND_DATES", playoffRounds.join(","));
+    vi.resetModules();
+    const { resolveB36WeekNumber, isCollegeFootballGamedayWindow } = await import("./gameday-refresh");
+    // CFBD: week 1 for all of these.
+    expect(resolveB36WeekNumber({ week: 1, startDate: "2026-12-19T01:00:00.000Z" })).toBe(1); // Fri 8pm ET
+    expect(resolveB36WeekNumber({ week: 1, startDate: "2027-01-02T01:00:00.000Z" })).toBe(2); // Jan 1, 8pm ET
+    expect(resolveB36WeekNumber({ week: 1, startDate: "2027-01-16T00:30:00.000Z" })).toBe(3); // Sugar Bowl, Jan 15
+    expect(resolveB36WeekNumber({ week: 1, startDate: "2027-01-26T00:30:00.000Z" })).toBe(4);
+    expect(isCollegeFootballGamedayWindow(new Date("2026-12-23T15:00:00Z"))).toBe(true); // a Wednesday morning
+  });
+
+  it("the regular league's loop is untouched: week 0 split and the weekday window", async () => {
+    vi.resetModules();
+    const { resolveB36WeekNumber, isCollegeFootballGamedayWindow } = await import("./gameday-refresh");
+    expect(resolveB36WeekNumber({ week: 1, startDate: "2026-08-29T16:00:00.000Z" })).toBe(0);
+    expect(resolveB36WeekNumber({ week: 7, startDate: "2026-10-10T16:00:00.000Z" })).toBe(7);
+    expect(isCollegeFootballGamedayWindow(new Date("2026-12-23T15:00:00Z"))).toBe(false);
+  });
+});

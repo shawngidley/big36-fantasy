@@ -1,3 +1,4 @@
+import { LEAGUE_SIZE } from "../shared/league-config";
 import type { Position, ScoringEventType } from "../drizzle/schema";
 import { rankBySeasonPoints } from "./league-scoring";
 import { ownerCanDraft } from "./serpentine-draft";
@@ -250,7 +251,7 @@ export async function getPublicDraftLottery() {
     elapsedMsBeforePause: Number(lottery.elapsed_ms_before_pause),
     pausedAt: lottery.paused_at,
     completedAt: lottery.completed_at,
-    totalPrograms: 36,
+    totalPrograms: LEAGUE_SIZE,
     reveals: reveals.map(reveal => ({ revealIndex: reveal.reveal_index, draftPosition: reveal.draft_position, revealedAt: reveal.revealed_at, owner: ownersById.get(reveal.owner_id) ?? { id: reveal.owner_id, teamName: "36 Football Program", displayName: "Owner" } })),
   };
 }

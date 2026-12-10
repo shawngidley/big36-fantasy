@@ -1,3 +1,4 @@
+import { LEAGUE_SIZE } from "@shared/league-config";
 import { useEffect, useMemo, useState } from "react";
 import { Radio, ShieldCheck, Sparkles, Timer, Trophy } from "lucide-react";
 import LeagueShell from "@/components/LeagueShell";
@@ -16,7 +17,7 @@ type LotteryView = {
 };
 
 function Countdown({ lottery, now }: { lottery: LotteryView; now: number }) {
-  if (lottery.status !== "RUNNING" || !lottery.startedAt || lottery.revealedCount >= 36) return null;
+  if (lottery.status !== "RUNNING" || !lottery.startedAt || lottery.revealedCount >= LEAGUE_SIZE) return null;
   const elapsed = lottery.elapsedMsBeforePause + Math.max(0, now - new Date(lottery.startedAt).getTime());
   const dueAt = (lottery.revealedCount + 1) * lottery.revealIntervalSeconds * 1_000;
   const remainingSeconds = Math.ceil(Math.max(0, dueAt - elapsed) / 1_000);
@@ -33,8 +34,8 @@ export default function DraftLottery() {
   }, []);
   const data = lottery.data as LotteryView | null | undefined;
   const latest = data?.reveals[data.reveals.length - 1];
-  const nextPosition = data ? 36 - data.revealedCount : 36;
-  const revealProgress = data ? `${data.revealedCount} / 36 revealed` : "36 programs awaiting draw";
+  const nextPosition = data ? LEAGUE_SIZE - data.revealedCount : LEAGUE_SIZE;
+  const revealProgress = data ? `${data.revealedCount} / ${LEAGUE_SIZE} revealed` : `${LEAGUE_SIZE} programs awaiting draw`;
   const completedRows = useMemo(() => data?.reveals ?? [], [data?.reveals]);
   const scheduledLabel = schedule.data?.scheduledFor ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(schedule.data.scheduledFor)) : "Sunday, August 23 at 9:00 PM ET";
 

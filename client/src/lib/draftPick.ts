@@ -9,8 +9,10 @@
 // This lived inline in DraftBoard only, so Team and UnitDetail showed a bare global number ("Pick
 // 41") that an owner could not place in a round. One home for it now, so a fourth view does not
 // re-derive it.
-export const DRAFT_PROGRAM_COUNT = 36;
-export const DRAFT_ROUND_COUNT = 6;
+import { DRAFT_ROUND_COUNT, LEAGUE_SIZE } from "@shared/league-config";
+
+export const DRAFT_PROGRAM_COUNT = LEAGUE_SIZE;
+export { DRAFT_ROUND_COUNT };
 export const DRAFT_PICK_COUNT = DRAFT_PROGRAM_COUNT * DRAFT_ROUND_COUNT;
 
 export const firstPickOfRound = (roundNumber: number) => (roundNumber - 1) * DRAFT_PROGRAM_COUNT + 1;

@@ -1,3 +1,4 @@
+import { SEASON_TYPE } from "../shared/league-config";
 const CFBD_BASE_URL = "https://api.collegefootballdata.com";
 
 function apiKey() {
@@ -80,6 +81,9 @@ export type CfbdLiveGame = { id: number; status?: string | null; period?: number
 export type CfbdRosterAthlete = { id: number | string; firstName?: string | null; lastName?: string | null; position: string | null; team?: string | null; jersey?: number | string | null };
 export type CfbdScoreboardGame = { id: number; status?: string | null; period?: number | null; clock?: string | null; homeTeam?: { name?: string | null; points?: number | string | null; lineScores?: Array<number | string> | null } | null; awayTeam?: { name?: string | null; points?: number | string | null; lineScores?: Array<number | string> | null } | null; week?: number | null; season?: number | null };
 
+// getRegularSeasonGames keeps its name for its 20+ call sites; in a postseason deployment
+// (VITE_SEASON_TYPE=postseason, see shared/league-config) it and the plays/stats calls fetch the
+// postseason instead, so every caller follows the deployment without changes.
 // CFBD's /info reports the authenticated account's tier and monthly call usage. The exact field
 // names are not documented as a stable contract, so the raw payload is returned alongside a
 // best-effort reading of "calls remaining" and "monthly limit" from the names CFBD has used.
@@ -100,7 +104,7 @@ export function readCfbdUsage(raw: unknown, fetchedAt = new Date().toISOString()
 export const getCfbdUsage = async (): Promise<CfbdUsage> => readCfbdUsage(await cachedCfbdGet<unknown>("/info", {}, 10 * 60_000));
 
 export const getFbsTeams = (year: number) => cachedCfbdGet<CfbdTeam[]>("/teams/fbs", { year }, 6 * 60 * 60_000);
-export const getRegularSeasonGames = (year: number) => cachedCfbdGet<CfbdGame[]>("/games", { year, seasonType: "regular" }, 10 * 60_000);
+export const getRegularSeasonGames = (year: number) => cachedCfbdGet<CfbdGame[]>("/games", { year, seasonType: SEASON_TYPE }, 10 * 60_000);
 export const getLiveScoreboard = () => cachedCfbdGet<CfbdScoreboardGame[]>("/scoreboard", { classification: "fbs" }, 15_000);
 // Plays are heavier for CFBD to serve and don't need to be as instantaneous as the live score —
 // a longer cache window here meaningfully cuts call volume during high-traffic Saturday windows.
@@ -119,11 +123,11 @@ export function annotateScoringTeams(plays: CfbdPlay[]): CfbdPlay[] {
     return { ...play, scoringTeam };
   });
 }
-export const getWeekPlays = async (year: number, week: number) => annotateScoringTeams(await cachedCfbdGet<CfbdPlay[]>("/plays", { year, week, seasonType: "regular" }, 45_000));
+export const getWeekPlays = async (year: number, week: number) => annotateScoringTeams(await cachedCfbdGet<CfbdPlay[]>("/plays", { year, week, seasonType: SEASON_TYPE }, 45_000));
 // The actual live, in-progress play feed — /plays only populates after a game finishes, per CFBD support.
 // Returns one game object with plays nested under drives, not a flat array.
 export const getLivePlays = (gameId: number) => cachedCfbdGet<CfbdLiveGame>("/live/plays", { gameId }, 15_000);
-export const getWeekPlayStats = (year: number, week: number) => cachedCfbdGet<CfbdPlayStat[]>("/plays/stats", { year, week, seasonType: "regular" }, 45_000);
+export const getWeekPlayStats = (year: number, week: number) => cachedCfbdGet<CfbdPlayStat[]>("/plays/stats", { year, week, seasonType: SEASON_TYPE }, 45_000);
 // Rosters barely change during a season — a short cache here was the single biggest driver of
 // API call volume (89% of total usage in practice). A day-long cache is still fully correct for
 // our purposes (mapping players to positions) while cutting that volume by roughly 24x.
@@ -154,4 +158,4 @@ export const getRoster = async (team: string, year: number): Promise<CfbdRosterA
 // This might have a player's total fumbles for the whole game even when the play-level feed is
 // missing the attribution for a specific play.
 export type CfbdGamePlayerStatsGame = { id: number; teams: Array<{ team: string; categories: Array<{ name: string; types: Array<{ name: string; athletes: Array<{ id: string; name: string; stat: string }> }> }> }> };
-export const getGamePlayerStats = (year: number, week: number, team?: string) => cachedCfbdGet<CfbdGamePlayerStatsGame[]>("/games/players", { year, week, seasonType: "regular", team }, 60_000);
+export const getGamePlayerStats = (year: number, week: number, team?: string) => cachedCfbdGet<CfbdGamePlayerStatsGame[]>("/games/players", { year, week, seasonType: SEASON_TYPE, team }, 60_000);

@@ -3,6 +3,7 @@ import { getLeagueSnapshot, getScoringRulesForEvent } from "./league-data";
 import { calculateEventScore } from "./league-scoring";
 import { boxScoreFumbleCandidates, eligibleGameIdsForSchool, finalShutoutCandidates, indexPlayStatsByPlayId, isSupersededInterceptionPlay, mapLivePlayToCandidates, normalizeSchoolForComparison, statsForPlay, type LivePosition } from "./live-scoring";
 import { q, supabaseRest, supabaseRestAll } from "./supabase";
+import { IS_POSTSEASON, postseasonWeekForDate } from "../shared/league-config";
 
 type AutomationConfig = { season: number; enabled: boolean; last_refresh_at: string | null; schedule_cron_task_uid: string | null };
 type SourceEvent = { id: string; source_event_key: string | null; source_game_id: number | null; audit_action: string; week_id: string; draft_slot_id: string; event_type: string; stat_value: number; yard_distance: number | null; computed_points: number; is_provisional: boolean; recorded_by_open_id: string; correction_of_event_id: string | null };
@@ -66,6 +67,10 @@ export function currentEffectivePoints(
 const sourceGameValues = (game: CfbdGame) => ({ cfbd_game_id: game.id, season: game.season, week_number: game.week, season_type: game.seasonType, start_date: game.startDate, completed: game.completed, home_team: game.homeTeam, away_team: game.awayTeam, home_classification: game.homeClassification ?? null, away_classification: game.awayClassification ?? null, home_points: game.homePoints ?? null, away_points: game.awayPoints ?? null, updated_at: new Date().toISOString() });
 
 export function isCollegeFootballGamedayWindow(now = new Date()) {
+  // Postseason rounds land on a Friday, a Wednesday, a Thursday and a Monday, so the window is
+  // open every day. With eleven games in the whole bracket and completed games retiring after
+  // 48h, an always-open window costs one scoreboard call a minute between rounds.
+  if (IS_POSTSEASON) return true;
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", hourCycle: "h23" }).formatToParts(now);
   const weekday = parts.find(part => part.type === "weekday")?.value;
   const hour = Number(parts.find(part => part.type === "hour")?.value ?? "0");
@@ -119,8 +124,11 @@ export function aliasCandidateKeysToLedger<T extends { sourceEventKey: string }>
 }
 
 export function resolveB36WeekNumber(game: { week: number; startDate: string }): number {
-  if (game.week !== 1) return game.week;
   const easternDate = new Date(game.startDate).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  // Postseason: CFBD files every bowl and playoff game as week 1, so the round is read from the
+  // kickoff date against the configured round dates (first round, quarterfinals, semis, final).
+  if (IS_POSTSEASON) return postseasonWeekForDate(easternDate);
+  if (game.week !== 1) return game.week;
   return easternDate === "2026-08-29" ? 0 : 1;
 }
 

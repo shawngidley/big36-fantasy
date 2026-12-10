@@ -4,6 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
+import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, IS_POSTSEASON, LEAGUE_SIZE, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -336,6 +337,7 @@ export const leagueRouter = router({
       const normalizedSchool = normalizeSchoolName(input.schoolName);
       const fbsPool = await supabaseRest<Array<{ school_name: string }>>("b36_fbs_schools", { query: { select: "school_name", season: q.eq(2026) } });
       if (!fbsPool.some(team => normalizeSchoolName(team.school_name).toLowerCase() === normalizedSchool.toLowerCase())) throw new Error("Choose a school from the official 2026 FBS pool.");
+      if (!schoolIsInDraftPool(normalizedSchool, DRAFT_SCHOOL_POOL, value => normalizeSchoolName(value).toLowerCase())) throw new Error(`${normalizedSchool} is not in this league's draft pool (${DRAFT_SCHOOL_POOL.join(", ")}).`);
       const pick = await supabaseRpc<{ id: string; draft_position: number }>("b36_submit_serpentine_pick", { p_owner_open_id: ctx.user.openId, p_position: input.position, p_school_name: normalizedSchool });
       await supabaseRest("b36_draft_queue_entries", { method: "DELETE", query: { owner_id: q.eq(owner.id), position: q.eq(input.position) } });
       await notifyOwnerWhenUpcomingPickSafely();
@@ -1456,7 +1458,7 @@ export const leagueRouter = router({
     initializeSixDivisions: adminProcedure.mutation(async ({ ctx }) => {
       const existing = await supabaseRest<Array<{ id: string }>>("b36_divisions", { query: { select: "id" } });
       if (existing.length) throw new TRPCError({ code: "CONFLICT", message: "Divisions are already configured." });
-      await supabaseRest("b36_divisions", { method: "POST", body: Array.from({ length: 6 }, (_, index) => ({ name: `Division ${index + 1}`, sort_order: index + 1 })) });
+      await supabaseRest("b36_divisions", { method: "POST", body: Array.from({ length: DIVISION_COUNT }, (_, index) => ({ name: `Division ${index + 1}`, sort_order: index + 1 })) });
       const rules = await supabaseRest<Array<{ id: string }>>("b36_scoring_rules", { query: { select: "id" } });
       if (!rules.length) await supabaseRest("b36_scoring_rules", { method: "POST", body: yearOneRules.map(rule => ({ label: rule.label, event_type: rule.eventType, position_scope: rule.positionScope, min_yards: rule.minYards, max_yards: rule.maxYards, flat_points: rule.flatPoints, points_per_unit: null, is_active: true })) });
       await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "INITIALIZE_DIVISIONS", entity_type: "b36_divisions" } });
@@ -1467,7 +1469,7 @@ export const leagueRouter = router({
         assertInauguralDraftOrderCanBePublished();
         if (new Set(input.ownerOrder).size !== 36) throw new Error("The serpentine order must contain 36 unique programs.");
         const snapshot = await getLeagueSnapshot();
-        if (snapshot.owners.length !== 36 || input.ownerOrder.some(ownerId => !snapshot.owners.some(owner => owner.id === ownerId))) throw new Error("Create all 36 programs before generating the draft order.");
+        if (snapshot.owners.length !== LEAGUE_SIZE || input.ownerOrder.some(ownerId => !snapshot.owners.some(owner => owner.id === ownerId))) throw new Error("Create all 36 programs before generating the draft order.");
         if (snapshot.totals.draftPickCount) throw new Error("The serpentine order cannot be regenerated after the draft has started.");
         await Promise.all(input.ownerOrder.map((ownerId, index) => supabaseRest("b36_owners", { method: "PATCH", query: { id: q.eq(ownerId) }, body: { draft_order: index + 1 } })));
         await supabaseRest("b36_draft_turns", { method: "DELETE", query: { id: "not.is.null" }, prefer: "return=minimal" });
@@ -1483,7 +1485,7 @@ export const leagueRouter = router({
         const schedule = await getDraftLotterySchedule();
         if (Date.now() < new Date(schedule.scheduledFor).getTime()) throw new Error(`The lottery is scheduled for ${new Date(schedule.scheduledFor).toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "full", timeStyle: "short" })} Eastern and still requires commissioner approval at that time.`);
         const snapshot = await getLeagueSnapshot();
-        if (snapshot.owners.length !== 36) throw new Error("All 36 programs must be configured before the lottery can start.");
+        if (snapshot.owners.length !== LEAGUE_SIZE) throw new Error(`All ${LEAGUE_SIZE} programs must be configured before the lottery can start.`);
         if (snapshot.totals.draftPickCount) throw new Error("The draft lottery cannot start after a selection has been made.");
         const active = await supabaseRest<Array<{ id: string }>>("b36_draft_lotteries", { query: { select: "id", status: "in.(RUNNING,PAUSED)", limit: "1" } });
         if (active[0]) throw new Error("A draft lottery is already active. Pause, resume, or abort that draw before starting another.");
@@ -1795,7 +1797,9 @@ export const leagueRouter = router({
       const snapshot = await getLeagueSnapshot();
       const weekRow = snapshot.weeks.find(week => week.weekNumber === input.week);
       if (!weekRow) throw new Error(`No scoring week row for b36 week ${input.week}.`);
-      const cfbdWeeks = input.week === 0 ? [1] : [input.week];
+      // Postseason: CFBD files every bowl and playoff game as week 1 (rounds are told apart by date
+      // in resolveB36WeekNumber), so the schedule read is always CFBD week 1 there.
+      const cfbdWeeks = IS_POSTSEASON ? [1] : input.week === 0 ? [1] : [input.week];
       const sourceGames = await supabaseRestAll<{ cfbd_game_id: number; week_number: number; start_date: string; home_team: string; away_team: string }>("b36_source_games", { query: { select: "cfbd_game_id,week_number,start_date,home_team,away_team", season: `eq.${season}`, season_type: "eq.regular", week_number: `in.(${cfbdWeeks.join(",")})`, order: "cfbd_game_id.asc" } });
       const weekGames = sourceGames.filter(game => resolveB36WeekNumber({ week: game.week_number, startDate: game.start_date }) === input.week).map(game => ({ id: game.cfbd_game_id, homeTeam: game.home_team, awayTeam: game.away_team }));
       const report = parseExternalAuditReport(input.reportText);

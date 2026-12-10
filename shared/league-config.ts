@@ -1,0 +1,81 @@
+// League shape and calendar, from environment. The regular 36 Football league is the default,
+// so a deployment with none of these set behaves exactly as before. A second deployment of the
+// same code (the 12-owner College Football Playoff league, Dec 2026) sets them in Vercel.
+//
+// Every variable is VITE_-prefixed so one name serves both sides: Vite inlines VITE_* into the
+// client bundle (import.meta.env) and the server reads the same names from process.env.
+//
+//   VITE_LEAGUE_SIZE            owners in the league; also programs per draft round (default 36)
+//   VITE_DIVISION_COUNT         divisions created by "Initialize divisions" (default LEAGUE_SIZE / 6)
+//   VITE_SEASON_TYPE            "regular" (default) or "postseason"; drives every CFBD schedule,
+//                               plays and stats call and the gameday window
+//   VITE_POSTSEASON_ROUND_DATES comma-separated round start dates (ET), e.g.
+//                               2026-12-18,2026-12-30,2027-01-14,2027-01-25. CFBD files every
+//                               postseason game as week 1, so a game's b36 week is the number of
+//                               the latest round that started on or before its kickoff.
+//   VITE_DRAFT_SCHOOL_POOL      comma-separated school names the draft may select from. Empty
+//                               (default) means the whole FBS pool.
+//   VITE_DRAFT_DAYS             semicolon-separated "YYYY-MM-DD:firstRound-lastRound" entries,
+//                               e.g. "2026-12-13:1-6". Default: the inaugural Aug 24-26 schedule.
+//   VITE_DRAFT_ORDER_DATE       first day (ET) the lottery order may be published. Default: the
+//                               day before the first draft day.
+
+type Env = Record<string, string | undefined>;
+const env: Env = (() => {
+  const fromProcess = typeof process !== "undefined" && process.env ? process.env : {};
+  let fromVite: Env = {};
+  try { fromVite = (import.meta as unknown as { env?: Env }).env ?? {}; } catch { fromVite = {}; }
+  return { ...fromVite, ...fromProcess };
+})();
+
+const read = (name: string) => { const value = env[name]; return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined; };
+const readInt = (name: string, fallback: number) => { const value = Number(read(name)); return Number.isInteger(value) && value > 0 ? value : fallback; };
+
+export const LEAGUE_SIZE = readInt("VITE_LEAGUE_SIZE", 36);
+export const DIVISION_COUNT = readInt("VITE_DIVISION_COUNT", Math.max(1, Math.round(LEAGUE_SIZE / 6)));
+export const DRAFT_ROUND_COUNT = 6;
+export const DRAFT_PICK_COUNT = LEAGUE_SIZE * DRAFT_ROUND_COUNT;
+export const SEASON_TYPE: "regular" | "postseason" = read("VITE_SEASON_TYPE") === "postseason" ? "postseason" : "regular";
+export const IS_POSTSEASON = SEASON_TYPE === "postseason";
+export const POSTSEASON_ROUND_DATES: readonly string[] = (read("VITE_POSTSEASON_ROUND_DATES") ?? "").split(",").map(part => part.trim()).filter(part => /^\d{4}-\d{2}-\d{2}$/.test(part)).sort();
+export const DRAFT_SCHOOL_POOL: readonly string[] = (read("VITE_DRAFT_SCHOOL_POOL") ?? "").split(",").map(part => part.trim()).filter(Boolean);
+
+export type DraftDaySpec = { dateKey: string; rounds: readonly [number, number] };
+const DEFAULT_DRAFT_DAYS: readonly DraftDaySpec[] = [
+  { dateKey: "2026-08-24", rounds: [1, 2] },
+  { dateKey: "2026-08-25", rounds: [3, 4] },
+  { dateKey: "2026-08-26", rounds: [5, 6] },
+];
+export function parseDraftDays(value: string | undefined): readonly DraftDaySpec[] {
+  if (!value) return DEFAULT_DRAFT_DAYS;
+  const days = value.split(";").map(part => part.trim()).filter(Boolean).map(part => {
+    const match = part.match(/^(\d{4}-\d{2}-\d{2}):(\d+)-(\d+)$/);
+    if (!match) throw new Error(`VITE_DRAFT_DAYS entry "${part}" is not YYYY-MM-DD:first-last`);
+    return { dateKey: match[1], rounds: [Number(match[2]), Number(match[3])] as const };
+  });
+  return days.length ? days : DEFAULT_DRAFT_DAYS;
+}
+export const DRAFT_DAYS: readonly DraftDaySpec[] = parseDraftDays(read("VITE_DRAFT_DAYS"));
+export const DRAFT_ORDER_DATE: string = read("VITE_DRAFT_ORDER_DATE") ?? previousDay(DRAFT_DAYS[0]!.dateKey);
+
+function previousDay(dateKey: string) {
+  const date = new Date(`${dateKey}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+// The b36 week a game belongs to in postseason mode: the number (1-based) of the latest configured
+// round that started on or before the game's Eastern date. A game before the first round date is
+// week 1 (a one-day scheduling slip should not create a week 0).
+export function postseasonWeekForDate(easternDate: string, roundDates: readonly string[] = POSTSEASON_ROUND_DATES): number {
+  if (!roundDates.length) return 1;
+  let week = 1;
+  roundDates.forEach((roundDate, index) => { if (roundDate <= easternDate) week = index + 1; });
+  return week;
+}
+
+export function schoolIsInDraftPool(schoolName: string, pool: readonly string[] = DRAFT_SCHOOL_POOL, normalize: (value: string) => string = value => value.trim().toLowerCase()): boolean {
+  if (!pool.length) return true;
+  const wanted = normalize(schoolName);
+  return pool.some(entry => normalize(entry) === wanted);
+}

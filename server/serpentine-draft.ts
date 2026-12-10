@@ -1,4 +1,5 @@
-import { inauguralDraftDayForRound } from "../shared/draft-schedule";
+import { inauguralDraftDayForRound, inauguralDraftDays } from "../shared/draft-schedule";
+import { DRAFT_ROUND_COUNT, LEAGUE_SIZE } from "../shared/league-config";
 
 export type SerpentineTurn = {
   globalPick: number;
@@ -12,11 +13,11 @@ export type DraftTurnState = SerpentineTurn & {
 };
 
 export function buildSerpentineTurns(ownerIds: string[]): SerpentineTurn[] {
-  if (ownerIds.length !== 36 || new Set(ownerIds).size !== 36) throw new Error("A 36 Football serpentine draft requires exactly 36 unique programs.");
-  return Array.from({ length: 6 }, (_, roundIndex) => {
+  if (ownerIds.length !== LEAGUE_SIZE || new Set(ownerIds).size !== LEAGUE_SIZE) throw new Error(`The serpentine draft requires exactly ${LEAGUE_SIZE} unique programs.`);
+  return Array.from({ length: DRAFT_ROUND_COUNT }, (_, roundIndex) => {
     const roundNumber = roundIndex + 1;
     const order = roundNumber % 2 === 1 ? ownerIds : [...ownerIds].reverse();
-    return order.map((ownerId, index) => ({ globalPick: roundIndex * 36 + index + 1, roundNumber, ownerId }));
+    return order.map((ownerId, index) => ({ globalPick: roundIndex * LEAGUE_SIZE + index + 1, roundNumber, ownerId }));
   }).flat();
 }
 
@@ -38,5 +39,5 @@ export function resolveExpiredActiveTurn(turns: DraftTurnState[], now = new Date
 }
 
 export function currentDraftDayRoundLimit(roundNumber: number) {
-  return inauguralDraftDayForRound(roundNumber)?.dayNumber ?? 3;
+  return inauguralDraftDayForRound(roundNumber)?.dayNumber ?? inauguralDraftDays.length;
 }
