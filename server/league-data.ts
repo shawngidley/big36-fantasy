@@ -1,4 +1,4 @@
-import { LEAGUE_SIZE } from "../shared/league-config";
+import { LEAGUE_SIZE, SEASON_TYPE } from "../shared/league-config";
 import type { Position, ScoringEventType } from "../drizzle/schema";
 import { rankBySeasonPoints } from "./league-scoring";
 import { ownerCanDraft } from "./serpentine-draft";
@@ -139,7 +139,8 @@ async function fetchLeagueSnapshot() {
   }
 
   const season = automationRows[0]?.season;
-  const regularGames = sourceGameRows.filter(game => game.season === season && game.season_type.toLowerCase() === "regular");
+  // "regular" in the name is historical: these are the deployment's season-type games (postseason on the playoff site).
+  const regularGames = sourceGameRows.filter(game => game.season === season && game.season_type.toLowerCase() === SEASON_TYPE);
   const normalizationFactorForSchool = (schoolName: string) => completedScheduleNormalization(schoolName, regularGames);
   const normalizeSchoolName = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
   const gamesPlayedForSchool = (schoolName: string) => { const normalized = normalizeSchoolName(schoolName); return regularGames.filter(game => (normalizeSchoolName(game.home_team) === normalized || normalizeSchoolName(game.away_team) === normalized) && game.completed).length; };

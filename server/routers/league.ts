@@ -4,7 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
-import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, IS_POSTSEASON, LEAGUE_SIZE, schoolIsInDraftPool } from "../../shared/league-config";
+import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, IS_POSTSEASON, LEAGUE_SIZE, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -745,7 +745,7 @@ export const leagueRouter = router({
       const [schedule, snapshot] = await Promise.all([getRegularSeasonGames(season), getLeagueSnapshot()]);
       const normalize = normalizeSchoolForComparison;
       const target = normalize(input.school);
-      let candidates = schedule.filter(game => (normalize(game.homeTeam) === target || normalize(game.awayTeam) === target) && game.seasonType.toLowerCase() === "regular");
+      let candidates = schedule.filter(game => (normalize(game.homeTeam) === target || normalize(game.awayTeam) === target) && game.seasonType.toLowerCase() === SEASON_TYPE);
       if (input.week !== undefined) candidates = candidates.filter(game => resolveB36WeekNumber(game) === input.week);
       if (input.opponent) { const opp = normalize(input.opponent); candidates = candidates.filter(game => normalize(game.homeTeam) === opp || normalize(game.awayTeam) === opp); }
       const selectedSchoolPositions = snapshot.owners.flatMap(owner => owner.picks.map(pick => ({ schoolName: pick.schoolName, position: pick.position as LivePosition, draftSlotId: pick.id, ownerName: owner.teamName })));
@@ -867,7 +867,7 @@ export const leagueRouter = router({
         supabaseRestAll<{ season: number; season_type: string; completed: boolean; home_team: string; away_team: string }>("b36_source_games", { query: { select: "season,season_type,completed,home_team,away_team", order: "cfbd_game_id.asc" } }),
         supabaseRestAll<{ draft_slot_id: string; computed_points: number; audit_action: string }>("b36_scoring_events", { query: { select: "draft_slot_id,computed_points,audit_action", order: "created_at.asc" } }),
       ]);
-      const regularGames = sourceGames.filter(game => game.season === season && game.season_type.toLowerCase() === "regular");
+      const regularGames = sourceGames.filter(game => game.season === season && game.season_type.toLowerCase() === SEASON_TYPE);
       const pointsBySlot = new Map<string, number>();
       for (const row of eventRows) { if (row.audit_action === "REVERSAL") continue; pointsBySlot.set(row.draft_slot_id, (pointsBySlot.get(row.draft_slot_id) ?? 0) + row.computed_points); }
       const normalize = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
@@ -1800,7 +1800,7 @@ export const leagueRouter = router({
       // Postseason: CFBD files every bowl and playoff game as week 1 (rounds are told apart by date
       // in resolveB36WeekNumber), so the schedule read is always CFBD week 1 there.
       const cfbdWeeks = IS_POSTSEASON ? [1] : input.week === 0 ? [1] : [input.week];
-      const sourceGames = await supabaseRestAll<{ cfbd_game_id: number; week_number: number; start_date: string; home_team: string; away_team: string }>("b36_source_games", { query: { select: "cfbd_game_id,week_number,start_date,home_team,away_team", season: `eq.${season}`, season_type: "eq.regular", week_number: `in.(${cfbdWeeks.join(",")})`, order: "cfbd_game_id.asc" } });
+      const sourceGames = await supabaseRestAll<{ cfbd_game_id: number; week_number: number; start_date: string; home_team: string; away_team: string }>("b36_source_games", { query: { select: "cfbd_game_id,week_number,start_date,home_team,away_team", season: `eq.${season}`, season_type: `eq.${SEASON_TYPE}`, week_number: `in.(${cfbdWeeks.join(",")})`, order: "cfbd_game_id.asc" } });
       const weekGames = sourceGames.filter(game => resolveB36WeekNumber({ week: game.week_number, startDate: game.start_date }) === input.week).map(game => ({ id: game.cfbd_game_id, homeTeam: game.home_team, awayTeam: game.away_team }));
       const report = parseExternalAuditReport(input.reportText);
       if (!report.groups.length) throw new Error("No group lines found in the report text - is this the full audit output?");

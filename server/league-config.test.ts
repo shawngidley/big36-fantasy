@@ -101,4 +101,18 @@ describe("league shape from the environment", () => {
     expect(resolveB36WeekNumber({ week: 7, startDate: "2026-10-10T16:00:00.000Z" })).toBe(7);
     expect(isCollegeFootballGamedayWindow(new Date("2026-12-23T15:00:00Z"))).toBe(false);
   });
+
+  it("the season type reaches the audit's schedule read and the games-played count, not only the CFBD calls", async () => {
+    vi.stubEnv("VITE_SEASON_TYPE", "postseason");
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    expect(config.SEASON_TYPE).toBe("postseason");
+    // The three literals in server/routers/league.ts and server/league-data.ts now read SEASON_TYPE;
+    // a grep guard keeps a future "regular" literal from sneaking back into a schedule filter.
+    const fs = await import("node:fs");
+    for (const file of ["server/routers/league.ts", "server/league-data.ts"]) {
+      const source = fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+      expect(source.match(/season_type[^\n]{0,40}"regular"|seasonType[^\n]{0,40}"regular"|eq\.regular/g) ?? []).toEqual([]);
+    }
+  });
 });

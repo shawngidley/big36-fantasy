@@ -56,6 +56,8 @@ export function parseDraftDays(value: string | undefined): readonly DraftDaySpec
   return days.length ? days : DEFAULT_DRAFT_DAYS;
 }
 export const DRAFT_DAYS: readonly DraftDaySpec[] = parseDraftDays(read("VITE_DRAFT_DAYS"));
+export const SIBLING_LEAGUE_URL: string | undefined = read("VITE_SIBLING_LEAGUE_URL");
+export const SIBLING_LEAGUE_LABEL: string = read("VITE_SIBLING_LEAGUE_LABEL") ?? "Playoffs";
 export const DRAFT_ORDER_DATE: string = read("VITE_DRAFT_ORDER_DATE") ?? previousDay(DRAFT_DAYS[0]!.dateKey);
 
 function previousDay(dateKey: string) {
