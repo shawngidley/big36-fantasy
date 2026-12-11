@@ -56,6 +56,7 @@ export function parseDraftDays(value: string | undefined): readonly DraftDaySpec
   return days.length ? days : DEFAULT_DRAFT_DAYS;
 }
 export const DRAFT_DAYS: readonly DraftDaySpec[] = parseDraftDays(read("VITE_DRAFT_DAYS"));
+export const RESEARCH_SEASON = readInt("VITE_RESEARCH_SEASON", 2025);
 export const SEASON_LABEL: string = read("VITE_SEASON_LABEL") ?? "Inaugural season";
 export const OWNERS_PER_DIVISION = Math.ceil(LEAGUE_SIZE / DIVISION_COUNT);
 export const SIBLING_LEAGUE_URL: string | undefined = read("VITE_SIBLING_LEAGUE_URL");

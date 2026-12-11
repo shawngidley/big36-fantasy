@@ -16,6 +16,7 @@ import { syncFbsPoolAndSchedule } from "../gameday-refresh";
 import { adaptLiveGameToLegacyPlays } from "../gameday-refresh";
 import { resolveB36WeekNumber, sourceEventNeedsCorrection, sourceEventReversalPoints, reconcileGameAgainstFinalData } from "../gameday-refresh";
 import { parseExternalAuditReport, planExternalAuditAdjustments } from "../external-audit";
+import { replaySeasonResearch } from "../research-replay";
 import { boxScoreFumbleCandidates, eligibleGameIdsForSchool, finalShutoutCandidates, fumbleRecoveryFromText, indexPlayStatsByPlayId, isSupersededInterceptionPlay, mapLivePlayToCandidates, matchBoxAthleteToRoster, normalizePlayText, normalizeSchoolForComparison, rosterMentionsInText, statsForPlay, type LivePosition, type PlayStatsIndex } from "../live-scoring";
 import { decodeRegistrationLogo, hashRegistrationPin, normalizeRegistrationEmail, normalizeRegistrationPhone, verifyRegistrationPin } from "../registration";
 import { storagePut } from "../storage";
@@ -1848,6 +1849,20 @@ export const leagueRouter = router({
     }),
     // Flip a week between OPEN and FINAL without SQL. FINAL is what stops the gameday loop from
     // touching the week's settled games (see settledGameIds in gameday-refresh).
+    // Rebuild the draft research rows for a season by replaying it through the site's own
+    // scoring model (see server/research-replay.ts). The playoff site runs this once for 2026
+    // over the twelve playoff schools; VITE_RESEARCH_SEASON=2026 makes the research page and the
+    // draft board read the result. Dry run returns the rows without writing.
+    rebuildDraftResearch: adminProcedure.input(z.object({ season: z.number().int().min(2020).max(2100), schools: z.array(z.string().trim().min(2)).min(1).max(140).optional(), dryRun: z.boolean().default(true) })).mutation(async ({ ctx, input }) => {
+      const schools = input.schools?.length ? input.schools : DRAFT_SCHOOL_POOL.length ? [...DRAFT_SCHOOL_POOL] : (await supabaseRest<Array<{ school_name: string }>>("b36_fbs_schools", { query: { select: "school_name", season: q.eq(input.season) } })).map(row => row.school_name);
+      const started = Date.now();
+      const result = await replaySeasonResearch({ season: input.season, schools });
+      if (!input.dryRun) {
+        await supabaseRest("b36_draft_research_units", { method: "POST", query: { on_conflict: "season,school_name,position" }, prefer: "resolution=merge-duplicates,return=minimal", body: result.rows.map(row => ({ ...row, calculated_at: new Date().toISOString() })) });
+        await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "DRAFT_RESEARCH_REBUILT", entity_type: "b36_draft_research_units", detail: { season: input.season, schools: schools.length, rows: result.rows.length, weeks: result.weeksReplayed, games: result.gamesReplayed } } });
+      }
+      return { season: input.season, dryRun: input.dryRun, schools: schools.length, rows: result.rows.length, weeksReplayed: result.weeksReplayed, gamesReplayed: result.gamesReplayed, elapsedMs: Date.now() - started, units: result.rows.map(row => ({ school: row.school_name, position: row.position, points: row.official_points, games: row.eligible_games, events: row.event_counts })) };
+    }),
     setWeekStatus: adminProcedure.input(z.object({ weekNumber: z.number().int().min(0).max(20), status: z.enum(["UPCOMING", "OPEN", "FINAL"]) })).mutation(async ({ ctx, input }) => {
       const rows = await supabaseRest<Array<{ id: string; status: string }>>("b36_scoring_weeks", { query: { select: "id,status", week_number: `eq.${input.weekNumber}` } });
       if (!rows.length) throw new TRPCError({ code: "NOT_FOUND", message: `No scoring week row for week ${input.weekNumber}.` });

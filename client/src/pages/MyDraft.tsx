@@ -1,3 +1,4 @@
+import { RESEARCH_SEASON } from "@shared/league-config";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, CheckCircle2, CircleDashed, Info, ListOrdered, LockKeyhole, Plus, Search, Send, TimerReset, Trash2 } from "lucide-react";
 import LeagueShell from "@/components/LeagueShell";
@@ -37,9 +38,9 @@ function CountdownClock({ expiresAt, className }: { expiresAt: string; className
 }
 
 function researchStatus(unit: ResearchUnit) {
-  if (unit.normalizedPoints === null) return { badge: "2025 total", value: "0.0 pts", detail: "No scoring events recorded in the verified archive.", tone: "certified" as const };
-  if (unit.statSummary?.historical_points_provisional === true) return { badge: "2025 estimate", value: `${unit.normalizedPoints.toFixed(1)} pts`, detail: "Provisional estimate; see the research note for the remaining evidence exposure.", tone: "provisional" as const };
-  return { badge: "2025 total", value: `${unit.normalizedPoints.toFixed(1)} pts`, detail: "Evidence-supported first-12-game scoring total.", tone: "certified" as const };
+  if (unit.normalizedPoints === null) return { badge: `${RESEARCH_SEASON} total`, value: "0.0 pts", detail: "No scoring events recorded in the verified archive.", tone: "certified" as const };
+  if (unit.statSummary?.historical_points_provisional === true) return { badge: `${RESEARCH_SEASON} estimate`, value: `${unit.normalizedPoints.toFixed(1)} pts`, detail: "Provisional estimate; see the research note for the remaining evidence exposure.", tone: "provisional" as const };
+  return { badge: `${RESEARCH_SEASON} total`, value: `${unit.normalizedPoints.toFixed(1)} pts`, detail: "Evidence-supported first-12-game scoring total.", tone: "certified" as const };
 }
 
 function StatusBadge({ unit }: { unit: ResearchUnit }) {

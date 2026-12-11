@@ -104,7 +104,7 @@ export function readCfbdUsage(raw: unknown, fetchedAt = new Date().toISOString()
 export const getCfbdUsage = async (): Promise<CfbdUsage> => readCfbdUsage(await cachedCfbdGet<unknown>("/info", {}, 10 * 60_000));
 
 export const getFbsTeams = (year: number) => cachedCfbdGet<CfbdTeam[]>("/teams/fbs", { year }, 6 * 60 * 60_000);
-export const getRegularSeasonGames = (year: number) => cachedCfbdGet<CfbdGame[]>("/games", { year, seasonType: SEASON_TYPE }, 10 * 60_000);
+export const getRegularSeasonGames = (year: number, seasonType: "regular" | "postseason" = SEASON_TYPE) => cachedCfbdGet<CfbdGame[]>("/games", { year, seasonType }, 10 * 60_000);
 export const getLiveScoreboard = () => cachedCfbdGet<CfbdScoreboardGame[]>("/scoreboard", { classification: "fbs" }, 15_000);
 // Plays are heavier for CFBD to serve and don't need to be as instantaneous as the live score —
 // a longer cache window here meaningfully cuts call volume during high-traffic Saturday windows.
@@ -123,11 +123,11 @@ export function annotateScoringTeams(plays: CfbdPlay[]): CfbdPlay[] {
     return { ...play, scoringTeam };
   });
 }
-export const getWeekPlays = async (year: number, week: number) => annotateScoringTeams(await cachedCfbdGet<CfbdPlay[]>("/plays", { year, week, seasonType: SEASON_TYPE }, 45_000));
+export const getWeekPlays = async (year: number, week: number, seasonType: "regular" | "postseason" = SEASON_TYPE) => annotateScoringTeams(await cachedCfbdGet<CfbdPlay[]>("/plays", { year, week, seasonType }, 45_000));
 // The actual live, in-progress play feed — /plays only populates after a game finishes, per CFBD support.
 // Returns one game object with plays nested under drives, not a flat array.
 export const getLivePlays = (gameId: number) => cachedCfbdGet<CfbdLiveGame>("/live/plays", { gameId }, 15_000);
-export const getWeekPlayStats = (year: number, week: number) => cachedCfbdGet<CfbdPlayStat[]>("/plays/stats", { year, week, seasonType: SEASON_TYPE }, 45_000);
+export const getWeekPlayStats = (year: number, week: number, seasonType: "regular" | "postseason" = SEASON_TYPE) => cachedCfbdGet<CfbdPlayStat[]>("/plays/stats", { year, week, seasonType }, 45_000);
 // Rosters barely change during a season — a short cache here was the single biggest driver of
 // API call volume (89% of total usage in practice). A day-long cache is still fully correct for
 // our purposes (mapping players to positions) while cutting that volume by roughly 24x.
