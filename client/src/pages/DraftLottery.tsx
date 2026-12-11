@@ -1,4 +1,4 @@
-import { LEAGUE_SIZE, SEASON_LABEL } from "@shared/league-config";
+import { LEAGUE_SIZE, SEASON_LABEL, DRAFT_ORDER_DATE } from "@shared/league-config";
 import { useEffect, useMemo, useState } from "react";
 import { Radio, ShieldCheck, Sparkles, Timer, Trophy } from "lucide-react";
 import LeagueShell from "@/components/LeagueShell";
@@ -37,7 +37,7 @@ export default function DraftLottery() {
   const nextPosition = data ? LEAGUE_SIZE - data.revealedCount : LEAGUE_SIZE;
   const revealProgress = data ? `${data.revealedCount} / ${LEAGUE_SIZE} revealed` : `${LEAGUE_SIZE} programs awaiting draw`;
   const completedRows = useMemo(() => data?.reveals ?? [], [data?.reveals]);
-  const scheduledLabel = schedule.data?.scheduledFor ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(schedule.data.scheduledFor)) : "Sunday, August 23 at 9:00 PM ET";
+  const scheduledLabel = schedule.data?.scheduledFor ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(schedule.data.scheduledFor)) : `${new Date(`${DRAFT_ORDER_DATE}T12:00:00-05:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" })} (ET)`;
 
   return <LeagueShell eyebrow={`${SEASON_LABEL} · Draft lottery`}><div className="relative overflow-hidden bg-[#100d0a] text-white"><div className="pointer-events-none absolute inset-0 opacity-50 [background-image:radial-gradient(circle_at_50%_-20%,rgba(194,93,28,.55),transparent_35%),linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] [background-size:auto,36px_36px,36px_36px]" /><div className="relative container py-10 sm:py-16"><header className="mx-auto max-w-4xl text-center"><div className="mx-auto flex w-fit items-center gap-2 rounded-full border border-orange-300/30 bg-orange-400/10 px-4 py-2 text-[11px] font-bold uppercase tracking-[.22em] text-orange-200"><Radio className="h-3.5 w-3.5 animate-pulse" />Live order reveal</div><p className="mt-8 font-condensed text-sm font-bold uppercase tracking-[.3em] text-orange-300">36 Football · Inaugural Draft</p><h1 className="mt-3 font-display text-5xl font-extrabold tracking-tight text-white sm:text-7xl">The Lottery</h1><p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-stone-300">Thirty-six programs. One locked draw. Draft positions reveal in reverse, from 36 to 1.</p></header>
 
