@@ -49,23 +49,26 @@ describe("league shape from the environment", () => {
     vi.resetModules();
     const config = await import("../shared/league-config");
     const schedule = await import("../shared/draft-schedule");
-    expect([config.LEAGUE_SIZE, config.DIVISION_COUNT, config.SEASON_TYPE, config.DRAFT_PICK_COUNT]).toEqual([36, 6, "regular", 216]);
+    expect([config.LEAGUE_SIZE, config.DIVISION_COUNT, config.SEASON_TYPE, config.DRAFT_PICK_COUNT, config.OWNERS_PER_DIVISION, config.SEASON_LABEL]).toEqual([36, 6, "regular", 216, 6, "Inaugural season"]);
     expect(schedule.inauguralDraftDays.map(day => day.pickRange)).toEqual([[1, 72], [73, 144], [145, 216]]);
     expect(schedule.inauguralDraftDays[0]).toMatchObject({ weekday: "Monday", dateLabel: "August 24, 2026" });
   });
 
-  it("the playoff deployment: 12 programs, 2 divisions, postseason, one draft day of 72 picks, order published the day before", async () => {
+  it("the playoff deployment: 12 programs, 1 division, postseason, one draft day of 72 picks, order published the day before", async () => {
     vi.stubEnv("VITE_LEAGUE_SIZE", "12");
     vi.stubEnv("VITE_SEASON_TYPE", "postseason");
     vi.stubEnv("VITE_DRAFT_DAYS", "2026-12-13:1-6");
     vi.stubEnv("VITE_POSTSEASON_ROUND_DATES", playoffRounds.join(","));
     vi.stubEnv("VITE_DRAFT_SCHOOL_POOL", playoffPool.join(", "));
+    vi.stubEnv("VITE_DIVISION_COUNT", "1");
+    vi.stubEnv("VITE_SEASON_LABEL", "2026 Playoff");
     vi.resetModules();
     const config = await import("../shared/league-config");
     const schedule = await import("../shared/draft-schedule");
+    expect([config.DIVISION_COUNT, config.OWNERS_PER_DIVISION, config.SEASON_LABEL]).toEqual([1, 12, "2026 Playoff"]);
     const { buildSerpentineTurns } = await import("./serpentine-draft");
     const { reverseLotteryPositions } = await import("./draft-lottery");
-    expect([config.LEAGUE_SIZE, config.DIVISION_COUNT, config.SEASON_TYPE, config.DRAFT_PICK_COUNT, config.DRAFT_ORDER_DATE]).toEqual([12, 2, "postseason", 72, "2026-12-12"]);
+    expect([config.LEAGUE_SIZE, config.SEASON_TYPE, config.DRAFT_PICK_COUNT, config.DRAFT_ORDER_DATE]).toEqual([12, "postseason", 72, "2026-12-12"]);
     expect(config.DRAFT_SCHOOL_POOL).toHaveLength(12);
     expect(schedule.inauguralDraftDays).toEqual([expect.objectContaining({ dayNumber: 1, weekday: "Sunday", dateLabel: "December 13, 2026", rounds: [1, 6], pickRange: [1, 72] })]);
     expect(() => schedule.assertInauguralDraftOrderCanBePublished(new Date("2026-12-11T20:00:00Z"))).toThrow(/Saturday, December 12, 2026/);

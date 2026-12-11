@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { SIBLING_LEAGUE_LABEL, SIBLING_LEAGUE_URL } from "@shared/league-config";
+import { SEASON_LABEL, SIBLING_LEAGUE_LABEL, SIBLING_LEAGUE_URL } from "@shared/league-config";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const coreNav = [
@@ -38,7 +38,7 @@ function Brand() {
     </span>
     <span className="leading-none">
       <span className="block font-display text-xl font-extrabold tracking-[-0.06em] text-[var(--header-foreground)]">36 FOOTBALL</span>
-      <span className="mt-1 block font-condensed text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--header-foreground)]/60">Inaugural season</span>
+      <span className="mt-1 block font-condensed text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--header-foreground)]/60">{SEASON_LABEL}</span>
     </span>
   </Link>;
 }
