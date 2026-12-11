@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { RESEARCH_SEASON, SEASON_LABEL, SIBLING_LEAGUE_LABEL, SIBLING_LEAGUE_URL } from "@shared/league-config";
+import { INVITE_ONLY, RESEARCH_SEASON, SEASON_LABEL, SIBLING_LEAGUE_LABEL, SIBLING_LEAGUE_URL } from "@shared/league-config";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const coreNav = [
@@ -19,7 +19,7 @@ const otherNav = [
   { label: "Scoring", path: "/scoring" },
   { label: "Prizes", path: "/prizes" },
   { label: "Future Ideas", path: "/future-ideas" },
-  { label: "Join League", path: "/join" },
+  ...(INVITE_ONLY ? [] : [{ label: "Join League", path: "/join" }]),
 ];
 
 const draftNav = [

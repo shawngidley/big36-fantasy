@@ -71,6 +71,11 @@ export const DRAFT_WINDOW_SHORT_LABEL = `${DRAFT_OPEN_LABEL}–${DRAFT_CLOSE_LAB
 export const SEASON_LABEL: string = read("VITE_SEASON_LABEL") ?? "Inaugural season";
 export const OWNERS_PER_DIVISION = Math.ceil(LEAGUE_SIZE / DIVISION_COUNT);
 export const SIBLING_LEAGUE_URL: string | undefined = read("VITE_SIBLING_LEAGUE_URL");
+// Invitation-only league: registration is closed to the public. The Join page explains who is
+// eligible, the nav drops "Join League", and submitRegistration is refused server-side. The
+// playoff league sets VITE_INVITE_ONLY=true with a short VITE_INVITE_RULE sentence.
+export const INVITE_ONLY = (read("VITE_INVITE_ONLY") ?? "").toLowerCase() === "true";
+export const INVITE_RULE: string = read("VITE_INVITE_RULE") ?? "Spots are offered by invitation only.";
 export const SIBLING_LEAGUE_LABEL: string = read("VITE_SIBLING_LEAGUE_LABEL") ?? "Playoffs";
 export const DRAFT_ORDER_DATE: string = read("VITE_DRAFT_ORDER_DATE") ?? previousDay(DRAFT_DAYS[0]!.dateKey);
 

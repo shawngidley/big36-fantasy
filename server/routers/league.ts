@@ -4,7 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
-import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
+import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -190,6 +190,7 @@ export const leagueRouter = router({
     return owner;
   }),
   submitRegistration: publicProcedure.input(registrationInput).mutation(async ({ input }) => {
+    if (INVITE_ONLY) throw new TRPCError({ code: "FORBIDDEN", message: `Registration is closed. ${INVITE_RULE}` });
     try {
       const email = normalizeRegistrationEmail(input.email); const phone = normalizeRegistrationPhone(input.phone);
       const logo = input.logoDataUrl ? decodeRegistrationLogo(input.logoDataUrl) : null;

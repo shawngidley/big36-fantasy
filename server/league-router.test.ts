@@ -465,6 +465,22 @@ describe("Big 36 owner draft procedures", () => {
     }
   });
 
+  it("refuses public registration on an invitation-only league (the playoff site) without touching the database", async () => {
+    vi.stubEnv("VITE_INVITE_ONLY", "true");
+    vi.stubEnv("VITE_INVITE_RULE", "The top 12 owners from the regular season are invited.");
+    vi.resetModules();
+    try {
+      const { appRouter: playoffRouter } = await import("./routers");
+      const caller = playoffRouter.createCaller(createContext("user"));
+      await expect(caller.league.submitRegistration({ displayName: "Jordan Owner", teamName: "Lakewood College", email: "jordan@example.com", phone: "(555) 555-0182", pin: "4821" } as never)).rejects.toMatchObject({ code: "FORBIDDEN", message: expect.stringContaining("top 12 owners") });
+      expect(mocks.supabaseRpc).not.toHaveBeenCalled();
+      expect(mocks.supabaseRest).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it("blocks a thirty-seventh owner from entering Big 36", async () => {
     mocks.getLeagueSnapshot.mockResolvedValue({ owners: Array.from({ length: 36 }, (_, index) => ({ id: `owner-${index}` })), divisions: [], totals: { ownerCount: 36 } });
     const caller = appRouter.createCaller(createContext("admin"));
