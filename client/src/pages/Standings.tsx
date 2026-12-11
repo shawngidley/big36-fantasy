@@ -1,3 +1,4 @@
+import { LEAGUE_SIZE } from "@shared/league-config";
 import { Link } from "wouter";
 import { Crown, Medal, Trophy } from "lucide-react";
 import LeagueShell from "@/components/LeagueShell";
@@ -25,7 +26,7 @@ export default function Standings() {
         <h1 className="display-title mt-3">Overall standings</h1>
         <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Ranked by total points accumulated so far this season.</p>
       </div>
-      <div className="flex flex-col items-end gap-3"><div className="stat-pill"><Trophy className="h-4 w-4" /> {league.data.totals.ownerCount}/36 programs active</div></div>
+      <div className="flex flex-col items-end gap-3"><div className="stat-pill"><Trophy className="h-4 w-4" /> {league.data.totals.ownerCount}/{LEAGUE_SIZE} programs active</div></div>
     </div>
 
     <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_360px]">
