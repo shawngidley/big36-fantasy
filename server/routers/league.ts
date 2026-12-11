@@ -1674,7 +1674,7 @@ export const leagueRouter = router({
       } catch (error) { asError(error); }
       return { success: true as const };
     }),
-    saveDraftPlan: adminProcedure.input(z.object({ ownerId: uuid, assignments: z.array(z.object({ position: positionSchema, draftPosition: z.number().int().min(1).max(36) })).length(6) })).mutation(async ({ ctx, input }) => {
+    saveDraftPlan: adminProcedure.input(z.object({ ownerId: uuid, assignments: z.array(z.object({ position: positionSchema, draftPosition: z.number().int().min(1).max(LEAGUE_SIZE) })).length(6) })).mutation(async ({ ctx, input }) => {
       if (!hasBalancedDraftAssignments(input.assignments)) throw new TRPCError({ code: "BAD_REQUEST", message: "Every owner must have one draft slot per position and the six positions must total exactly 111." });
       try {
         const slots = await getAllDraftSlots();
@@ -1728,7 +1728,7 @@ export const leagueRouter = router({
         return { success: true as const, clearedSchool };
       } catch (error) { asError(error); }
     }),
-    recordDraftPick: adminProcedure.input(z.object({ ownerId: uuid, position: positionSchema, schoolName: z.string().trim().min(2).max(120), globalPick: z.number().int().min(1).max(216).optional() })).mutation(async ({ ctx, input }) => {
+    recordDraftPick: adminProcedure.input(z.object({ ownerId: uuid, position: positionSchema, schoolName: z.string().trim().min(2).max(120), globalPick: z.number().int().min(1).max(DRAFT_PICK_COUNT).optional() })).mutation(async ({ ctx, input }) => {
       try {
         const slots = await getAllDraftSlots();
         const target = slots.find(slot => slot.owner_id === input.ownerId && slot.position === input.position);
