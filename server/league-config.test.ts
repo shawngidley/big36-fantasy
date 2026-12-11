@@ -168,3 +168,22 @@ describe("draft window hours", () => {
     await expect(import("../shared/league-config")).rejects.toThrow("0 <= open < close <= 24");
   });
 });
+
+describe("draft board round lists", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  it("expands a day's first/last round pair into every round it covers", async () => {
+    vi.resetModules();
+    const { roundNumbersFor } = await import("../client/src/lib/draftPick");
+    expect(roundNumbersFor([1, 2])).toEqual([1, 2]);
+    expect(roundNumbersFor([3, 4])).toEqual([3, 4]);
+    // The playoff's single day is rounds 1-6: six rounds, not "round 1 and round 6".
+    expect(roundNumbersFor([1, 6])).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(roundNumbersFor([5, 5])).toEqual([5]);
+  });
+  it("sizes the full pick count from league size and round count for the playoff league", async () => {
+    vi.stubEnv("VITE_LEAGUE_SIZE", "12");
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    expect(config.DRAFT_PICK_COUNT).toBe(72);
+  });
+});

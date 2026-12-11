@@ -19,6 +19,11 @@ export const firstPickOfRound = (roundNumber: number) => (roundNumber - 1) * DRA
 export const lastPickOfRound = (roundNumber: number) => firstPickOfRound(roundNumber) + DRAFT_PROGRAM_COUNT - 1;
 export const roundRunsForward = (roundNumber: number) => roundNumber % 2 === 1;
 
+// A draft day's rounds are stored as a first/last PAIR ([1, 6] is six rounds), not a list.
+// Mapping over the pair directly rendered rounds 1 and 6 only; the 36-league never noticed
+// because every one of its days is exactly two rounds, so the pair and the list coincide.
+export const roundNumbersFor = (rounds: readonly [number, number]) => Array.from({ length: Math.max(0, rounds[1] - rounds[0] + 1) }, (_, index) => rounds[0] + index);
+
 export function draftPickBreakdown(globalPick: number | null | undefined) {
   if (globalPick == null || !Number.isFinite(globalPick) || globalPick < 1) return null;
   const pick = Math.trunc(globalPick);
