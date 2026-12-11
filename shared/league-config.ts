@@ -76,6 +76,12 @@ export const SIBLING_LEAGUE_URL: string | undefined = read("VITE_SIBLING_LEAGUE_
 // playoff league sets VITE_INVITE_ONLY=true with a short VITE_INVITE_RULE sentence.
 export const INVITE_ONLY = (read("VITE_INVITE_ONLY") ?? "").toLowerCase() === "true";
 export const INVITE_RULE: string = read("VITE_INVITE_RULE") ?? "Spots are offered by invitation only.";
+// Prize structure. "full" is the 36 Football structure (national, conference and position
+// champions). "winner-take-all" pays the whole pot, LEAGUE_SIZE x VITE_ENTRY_FEE, to the overall
+// standings leader; the playoff league uses it.
+export const PRIZE_STRUCTURE: "full" | "winner-take-all" = read("VITE_PRIZE_STRUCTURE") === "winner-take-all" ? "winner-take-all" : "full";
+export const ENTRY_FEE = readInt("VITE_ENTRY_FEE", 100);
+export const PRIZE_POT = LEAGUE_SIZE * ENTRY_FEE;
 export const SIBLING_LEAGUE_LABEL: string = read("VITE_SIBLING_LEAGUE_LABEL") ?? "Playoffs";
 export const DRAFT_ORDER_DATE: string = read("VITE_DRAFT_ORDER_DATE") ?? previousDay(DRAFT_DAYS[0]!.dateKey);
 

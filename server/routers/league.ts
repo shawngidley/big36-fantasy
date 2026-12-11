@@ -4,7 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
-import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
+import { DIVISION_COUNT, DRAFT_PICK_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -301,7 +301,7 @@ export const leagueRouter = router({
       return { success: true as const };
     } catch (error) { asError(error); }
   }),
-  reorderMyDraftQueue: protectedProcedure.input(z.object({ entryIds: z.array(uuid).min(1).max(216) })).mutation(async ({ ctx, input }) => {
+  reorderMyDraftQueue: protectedProcedure.input(z.object({ entryIds: z.array(uuid).min(1).max(DRAFT_PICK_COUNT) })).mutation(async ({ ctx, input }) => {
     try {
       const owner = await getOrClaimOwner(ctx.user.openId, ctx.user.email);
       if (!owner) throw new Error("Your approved program is not linked to a draft slot yet.");
@@ -1466,12 +1466,12 @@ export const leagueRouter = router({
       await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "INITIALIZE_DIVISIONS", entity_type: "b36_divisions" } });
       return { success: true as const };
     }),
-    generateSerpentineDraft: adminProcedure.input(z.object({ ownerOrder: z.array(uuid).length(36) })).mutation(async ({ ctx, input }) => {
+    generateSerpentineDraft: adminProcedure.input(z.object({ ownerOrder: z.array(uuid).length(LEAGUE_SIZE) })).mutation(async ({ ctx, input }) => {
       try {
         assertInauguralDraftOrderCanBePublished();
-        if (new Set(input.ownerOrder).size !== 36) throw new Error("The serpentine order must contain 36 unique programs.");
+        if (new Set(input.ownerOrder).size !== LEAGUE_SIZE) throw new Error(`The serpentine order must contain ${LEAGUE_SIZE} unique programs.`);
         const snapshot = await getLeagueSnapshot();
-        if (snapshot.owners.length !== LEAGUE_SIZE || input.ownerOrder.some(ownerId => !snapshot.owners.some(owner => owner.id === ownerId))) throw new Error("Create all 36 programs before generating the draft order.");
+        if (snapshot.owners.length !== LEAGUE_SIZE || input.ownerOrder.some(ownerId => !snapshot.owners.some(owner => owner.id === ownerId))) throw new Error(`Create all ${LEAGUE_SIZE} programs before generating the draft order.`);
         if (snapshot.totals.draftPickCount) throw new Error("The serpentine order cannot be regenerated after the draft has started.");
         await Promise.all(input.ownerOrder.map((ownerId, index) => supabaseRest("b36_owners", { method: "PATCH", query: { id: q.eq(ownerId) }, body: { draft_order: index + 1 } })));
         await supabaseRest("b36_draft_turns", { method: "DELETE", query: { id: "not.is.null" }, prefer: "return=minimal" });
@@ -1698,7 +1698,7 @@ export const leagueRouter = router({
       await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "SET_DRAFT_STATE", entity_type: "b36_draft_state", detail: { status: input.status, active_position: input.activePosition } } });
       return { success: true as const };
     }),
-    clearDraftPick: adminProcedure.input(z.object({ globalPick: z.number().int().min(1).max(216) })).mutation(async ({ ctx, input }) => {
+    clearDraftPick: adminProcedure.input(z.object({ globalPick: z.number().int().min(1).max(DRAFT_PICK_COUNT) })).mutation(async ({ ctx, input }) => {
       try {
         const turns = await supabaseRest<Array<{ id: string; status: string; draft_slot_id: string | null; owner_id: string }>>("b36_draft_turns", { query: { select: "id,status,draft_slot_id,owner_id", global_pick: q.eq(input.globalPick), limit: "1" } });
         const turn = turns[0];
