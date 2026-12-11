@@ -57,6 +57,17 @@ export function parseDraftDays(value: string | undefined): readonly DraftDaySpec
 }
 export const DRAFT_DAYS: readonly DraftDaySpec[] = parseDraftDays(read("VITE_DRAFT_DAYS"));
 export const RESEARCH_SEASON = readInt("VITE_RESEARCH_SEASON", 2025);
+// Daily draft window in Eastern Time, as 24-hour whole hours. Open is inclusive, close is
+// exclusive: the default 9 and 21 is 9:00 AM to 9:00 PM. VITE_DRAFT_OPEN_HOUR=15 runs 3:00 PM.
+export const DRAFT_OPEN_HOUR = readInt("VITE_DRAFT_OPEN_HOUR", 9);
+export const DRAFT_CLOSE_HOUR = readInt("VITE_DRAFT_CLOSE_HOUR", 21);
+if (!(DRAFT_OPEN_HOUR >= 0 && DRAFT_OPEN_HOUR < DRAFT_CLOSE_HOUR && DRAFT_CLOSE_HOUR <= 24)) throw new Error(`VITE_DRAFT_OPEN_HOUR/VITE_DRAFT_CLOSE_HOUR must satisfy 0 <= open < close <= 24 (got ${DRAFT_OPEN_HOUR}, ${DRAFT_CLOSE_HOUR})`);
+const hourLabel = (hour: number) => hour === 24 ? "12:00 AM" : `${hour % 12 === 0 ? 12 : hour % 12}:00 ${hour < 12 ? "AM" : "PM"}`;
+export const DRAFT_OPEN_LABEL = hourLabel(DRAFT_OPEN_HOUR);
+export const DRAFT_CLOSE_LABEL = hourLabel(DRAFT_CLOSE_HOUR);
+// "9:00 AM to 9:00 PM" / "9:00 AM–9:00 PM" style strings for page copy.
+export const DRAFT_WINDOW_LABEL = `${DRAFT_OPEN_LABEL} to ${DRAFT_CLOSE_LABEL}`;
+export const DRAFT_WINDOW_SHORT_LABEL = `${DRAFT_OPEN_LABEL}–${DRAFT_CLOSE_LABEL}`;
 export const SEASON_LABEL: string = read("VITE_SEASON_LABEL") ?? "Inaugural season";
 export const OWNERS_PER_DIVISION = Math.ceil(LEAGUE_SIZE / DIVISION_COUNT);
 export const SIBLING_LEAGUE_URL: string | undefined = read("VITE_SIBLING_LEAGUE_URL");

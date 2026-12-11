@@ -1,4 +1,4 @@
-import { DRAFT_DAYS, DRAFT_ORDER_DATE, LEAGUE_SIZE } from "./league-config";
+import { DRAFT_CLOSE_HOUR, DRAFT_DAYS, DRAFT_OPEN_HOUR, DRAFT_ORDER_DATE, DRAFT_WINDOW_LABEL, LEAGUE_SIZE } from "./league-config";
 
 export type InauguralDraftDay = {
   id: string;
@@ -43,7 +43,7 @@ export function inauguralDraftEasternMoment(now = new Date()) {
 export function inauguralDraftWindow(now = new Date()) {
   const eastern = inauguralDraftEasternMoment(now);
   const day = inauguralDraftDays.find(item => item.dateKey === eastern.dateKey);
-  return { day, isOpen: Boolean(day && eastern.hour >= 9 && eastern.hour < 21), eastern };
+  return { day, isOpen: Boolean(day && eastern.hour >= DRAFT_OPEN_HOUR && eastern.hour < DRAFT_CLOSE_HOUR), eastern };
 }
 
 export function assertInauguralDraftOrderCanBePublished(now = new Date()) {
@@ -53,9 +53,9 @@ export function assertInauguralDraftOrderCanBePublished(now = new Date()) {
 export function assertInauguralDraftWindow(now = new Date()) {
   const window = inauguralDraftWindow(now);
   if (window.isOpen) return window.day!;
-  if (window.day) throw new Error(`Drafting is open ${window.day.weekday}, ${window.day.dateLabel}, from 9:00 AM to 9:00 PM Eastern Time.`);
+  if (window.day) throw new Error(`Drafting is open ${window.day.weekday}, ${window.day.dateLabel}, from ${DRAFT_WINDOW_LABEL} Eastern Time.`);
   const first = inauguralDraftDays[0]!; const last = inauguralDraftDays[inauguralDraftDays.length - 1]!;
-  throw new Error(first.dateKey === last.dateKey ? `The draft is open only ${first.weekday}, ${first.dateLabel}, from 9:00 AM to 9:00 PM Eastern Time.` : `The draft is open only ${first.dateLabel} through ${last.dateLabel}, from 9:00 AM to 9:00 PM Eastern Time.`);
+  throw new Error(first.dateKey === last.dateKey ? `The draft is open only ${first.weekday}, ${first.dateLabel}, from ${DRAFT_WINDOW_LABEL} Eastern Time.` : `The draft is open only ${first.dateLabel} through ${last.dateLabel}, from ${DRAFT_WINDOW_LABEL} Eastern Time.`);
 }
 
 export function assertInauguralDraftRoundIsOpen(roundNumber: number, now = new Date()) {

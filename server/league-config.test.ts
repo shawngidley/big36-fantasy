@@ -131,3 +131,40 @@ describe("league shape from the environment", () => {
     }
   });
 });
+
+describe("draft window hours", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  it("defaults to 9:00 AM to 9:00 PM Eastern", async () => {
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    const schedule = await import("../shared/draft-schedule");
+    expect(config.DRAFT_WINDOW_LABEL).toBe("9:00 AM to 9:00 PM");
+    expect(config.DRAFT_WINDOW_SHORT_LABEL).toBe("9:00 AM–9:00 PM");
+    // Inaugural day 1 (Aug 24, 2026): 8:59 AM ET is closed, 9:00 AM ET is open, 9:00 PM ET is closed.
+    expect(schedule.inauguralDraftWindow(new Date("2026-08-24T12:59:00.000Z")).isOpen).toBe(false);
+    expect(schedule.inauguralDraftWindow(new Date("2026-08-24T13:00:00.000Z")).isOpen).toBe(true);
+    expect(schedule.inauguralDraftWindow(new Date("2026-08-25T01:00:00.000Z")).isOpen).toBe(false);
+  });
+  it("opens the playoff draft at 3:00 PM Eastern on Sunday Dec 13 when VITE_DRAFT_OPEN_HOUR=15", async () => {
+    vi.stubEnv("VITE_DRAFT_DAYS", "2026-12-13:1-6");
+    vi.stubEnv("VITE_DRAFT_OPEN_HOUR", "15");
+    vi.stubEnv("VITE_LEAGUE_SIZE", "12");
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    const schedule = await import("../shared/draft-schedule");
+    expect(config.DRAFT_WINDOW_LABEL).toBe("3:00 PM to 9:00 PM");
+    // 2:59 PM ET (19:59Z) closed, 3:00 PM ET open, 8:59 PM ET open, 9:00 PM ET closed.
+    expect(schedule.inauguralDraftWindow(new Date("2026-12-13T19:59:00.000Z")).isOpen).toBe(false);
+    expect(schedule.inauguralDraftWindow(new Date("2026-12-13T20:00:00.000Z")).isOpen).toBe(true);
+    expect(schedule.inauguralDraftWindow(new Date("2026-12-14T01:59:00.000Z")).isOpen).toBe(true);
+    expect(schedule.inauguralDraftWindow(new Date("2026-12-14T02:00:00.000Z")).isOpen).toBe(false);
+    expect(() => schedule.assertInauguralDraftRoundIsOpen(1, new Date("2026-12-13T19:59:00.000Z"))).toThrow("from 3:00 PM to 9:00 PM Eastern Time");
+    expect(() => schedule.assertInauguralDraftRoundIsOpen(6, new Date("2026-12-13T20:00:00.000Z"))).not.toThrow();
+  });
+  it("rejects an inverted window", async () => {
+    vi.stubEnv("VITE_DRAFT_OPEN_HOUR", "21");
+    vi.stubEnv("VITE_DRAFT_CLOSE_HOUR", "9");
+    vi.resetModules();
+    await expect(import("../shared/league-config")).rejects.toThrow("0 <= open < close <= 24");
+  });
+});
