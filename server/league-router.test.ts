@@ -438,8 +438,31 @@ describe("Big 36 owner draft procedures", () => {
     });
     const caller = appRouter.createCaller(createContext("admin"));
 
-    await expect(caller.league.admin.upsertOwner({ displayName: "Seventh Owner", teamName: "Seventh Team", email: "seventh@example.com", divisionId })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("six owners") });
+    await expect(caller.league.admin.upsertOwner({ displayName: "Seventh Owner", teamName: "Seventh Team", email: "seventh@example.com", divisionId })).rejects.toMatchObject({ code: "BAD_REQUEST", message: expect.stringContaining("6 owners") });
     expect(mocks.supabaseRest).not.toHaveBeenCalled();
+  });
+
+  it("in a 12-owner, one-division league the cap is 12 per division and 12 in the league (the playoff site: approvals 7 to 12 were refused by the old six-per-division literal)", async () => {
+    vi.stubEnv("VITE_LEAGUE_SIZE", "12");
+    vi.stubEnv("VITE_DIVISION_COUNT", "1");
+    vi.resetModules();
+    try {
+      const { appRouter: playoffRouter } = await import("./routers");
+      const divisionId = "11111111-1111-4111-8111-111111111111";
+      const eleven = Array.from({ length: 11 }, (_, index) => ({ id: `owner-${index}`, divisionId }));
+      mocks.getLeagueSnapshot.mockResolvedValue({ owners: eleven, divisions: [{ id: divisionId, owners: eleven }], totals: { ownerCount: 11 } });
+      mocks.supabaseRest.mockResolvedValue([]);
+      const caller = playoffRouter.createCaller(createContext("admin"));
+      await expect(caller.league.admin.upsertOwner({ displayName: "Twelfth Owner", teamName: "Twelfth Team", email: "twelfth@example.com", divisionId })).resolves.toEqual({ success: true });
+      const twelve = [...eleven, { id: "owner-11", divisionId }];
+      mocks.getLeagueSnapshot.mockResolvedValue({ owners: twelve, divisions: [{ id: divisionId, owners: twelve }], totals: { ownerCount: 12 } });
+      mocks.supabaseRest.mockClear();
+      await expect(caller.league.admin.upsertOwner({ displayName: "Thirteenth", teamName: "Thirteenth Team", email: "x@example.com", divisionId })).rejects.toMatchObject({ message: expect.stringContaining("12 owners") });
+      expect(mocks.supabaseRest).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
   });
 
   it("blocks a thirty-seventh owner from entering Big 36", async () => {

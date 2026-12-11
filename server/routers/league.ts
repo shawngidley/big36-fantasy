@@ -4,7 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
-import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, IS_POSTSEASON, LEAGUE_SIZE, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
+import { DIVISION_COUNT, DRAFT_SCHOOL_POOL, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -1634,7 +1634,7 @@ export const leagueRouter = router({
       if (input.id) await supabaseRest("b36_divisions", { method: "PATCH", query: { id: q.eq(input.id) }, body: values });
       else {
         const divisions = await supabaseRest<Array<{ id: string }>>("b36_divisions", { query: { select: "id" } });
-        if (divisions.length >= 6) throw new TRPCError({ code: "CONFLICT", message: "Big 36 is fixed at six divisions." });
+        if (divisions.length >= DIVISION_COUNT) throw new TRPCError({ code: "CONFLICT", message: `The league is fixed at ${DIVISION_COUNT} division${DIVISION_COUNT === 1 ? "" : "s"}.` });
         await supabaseRest("b36_divisions", { method: "POST", body: values });
       }
       await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "SAVE_DIVISION", entity_type: "b36_divisions", entity_id: input.id ?? null } });
@@ -1647,12 +1647,12 @@ export const leagueRouter = router({
         const existingOwner = input.id ? snapshot.owners.find(owner => owner.id === input.id) : undefined;
         if (input.divisionId && existingOwner?.divisionId !== input.divisionId) {
           const targetDivision = snapshot.divisions.find(division => division.id === input.divisionId);
-          if (!targetDivision) throw new Error("Choose one of the six configured Big 36 divisions.");
-          if (targetDivision.owners.filter(owner => owner.id !== input.id).length >= 6) throw new Error("Each Big 36 division is limited to six owners.");
+          if (!targetDivision) throw new Error("Choose one of the configured divisions.");
+          if (targetDivision.owners.filter(owner => owner.id !== input.id).length >= OWNERS_PER_DIVISION) throw new Error(`Each division is limited to ${OWNERS_PER_DIVISION} owners.`);
         }
         if (input.id) await supabaseRest("b36_owners", { method: "PATCH", query: { id: q.eq(input.id) }, body: values });
         else {
-          if (snapshot.owners.length >= 36) throw new Error("Big 36 has reached its 36-owner limit.");
+          if (snapshot.owners.length >= LEAGUE_SIZE) throw new Error(`The league has reached its ${LEAGUE_SIZE}-owner limit.`);
           await supabaseRest("b36_owners", { method: "POST", body: values });
         }
         await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "SAVE_OWNER", entity_type: "b36_owners", entity_id: input.id ?? null } });
