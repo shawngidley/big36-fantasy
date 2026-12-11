@@ -1,3 +1,4 @@
+import { SEASON_TYPE } from "../shared/league-config";
 import type { CfbdGame, CfbdGamePlayerStatsGame, CfbdPlay, CfbdPlayStat, CfbdRosterAthlete } from "./cfbd";
 
 export type LivePosition = "QB" | "RB" | "WR" | "TE" | "K" | "DST";
@@ -38,7 +39,9 @@ export function statsForPlay(index: PlayStatsIndex, play: { id: number | string 
 
 export function eligibleGameIdsForSchool(games: CfbdGame[], schoolName: string) {
   const normalizedSchool = normalizeSchoolForComparison(schoolName);
-  return games.filter(game => game.seasonType.toLowerCase() === "regular" && (normalizeSchoolForComparison(game.homeTeam) === normalizedSchool || normalizeSchoolForComparison(game.awayTeam) === normalizedSchool)).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime() || a.id - b.id).slice(0, 12).map(game => game.id);
+  // Only the deployment's season type counts (postseason on the playoff site); a bowl game in a
+  // regular-season pull, or vice versa, is never eligible.
+  return games.filter(game => game.seasonType.toLowerCase() === SEASON_TYPE && (normalizeSchoolForComparison(game.homeTeam) === normalizedSchool || normalizeSchoolForComparison(game.awayTeam) === normalizedSchool)).sort((a, b) => new Date(a.startDate).getTime() - new Date(b.startDate).getTime() || a.id - b.id).slice(0, 12).map(game => game.id);
 }
 
 export function gameCountsForSchool(games: CfbdGame[], schoolName: string, gameId: number) {

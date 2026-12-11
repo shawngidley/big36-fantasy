@@ -84,6 +84,18 @@ describe("league shape from the environment", () => {
     expect(reverseLotteryPositions(owners, 12)[0]).toEqual({ revealIndex: 1, draftPosition: 12, ownerId: "owner-12" });
   });
 
+  it("eligibleGameIdsForSchool keeps a drafted school's games only for the deployment's season type (the playoff site scored nothing while it filtered on 'regular')", async () => {
+    const games = [
+      { id: 1, seasonType: "regular", homeTeam: "Texas", awayTeam: "Ohio State", week: 1, startDate: "2026-09-05T16:00:00Z", completed: true },
+      { id: 2, seasonType: "postseason", homeTeam: "Texas", awayTeam: "Boise State", week: 1, startDate: "2026-12-19T20:30:00Z", completed: false },
+    ] as never[];
+    vi.resetModules();
+    expect((await import("./live-scoring")).eligibleGameIdsForSchool(games, "Texas")).toEqual([1]);
+    vi.stubEnv("VITE_SEASON_TYPE", "postseason");
+    vi.resetModules();
+    expect((await import("./live-scoring")).eligibleGameIdsForSchool(games, "Texas")).toEqual([2]);
+  });
+
   it("the playoff deployment's loop: every postseason game maps to its round and the gameday window is always open", async () => {
     vi.stubEnv("VITE_SEASON_TYPE", "postseason");
     vi.stubEnv("VITE_POSTSEASON_ROUND_DATES", playoffRounds.join(","));
@@ -113,7 +125,7 @@ describe("league shape from the environment", () => {
     // The three literals in server/routers/league.ts and server/league-data.ts now read SEASON_TYPE;
     // a grep guard keeps a future "regular" literal from sneaking back into a schedule filter.
     const fs = await import("node:fs");
-    for (const file of ["server/routers/league.ts", "server/league-data.ts"]) {
+    for (const file of ["server/routers/league.ts", "server/league-data.ts", "server/live-scoring.ts", "server/gameday-refresh.ts"]) {
       const source = fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
       expect(source.match(/season_type[^\n]{0,40}"regular"|seasonType[^\n]{0,40}"regular"|eq\.regular/g) ?? []).toEqual([]);
     }
