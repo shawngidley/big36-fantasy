@@ -4,7 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
-import { DIVISION_COUNT, DRAFT_CLOCK_MS, DRAFT_PICK_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
+import { DIVISION_COUNT, DRAFT_CLOCK_MS, DRAFT_PICK_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, SITE_HOST, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -1440,7 +1440,7 @@ export const leagueRouter = router({
     sendTestDraftSms: adminProcedure.input(z.object({ phone: z.string().trim().min(10).max(32) })).mutation(async ({ input }) => {
       try {
         const phone = normalizeRegistrationPhone(input.phone);
-        const body = `🏈 36 Football — TEST: This is a test of the draft on-deck alert. When it's really your turn, you'll get a text with this same link: 36football.com/my-draft`;
+        const body = `🏈 36 Football — TEST: This is a test of the draft on-deck alert. When it's really your turn, you'll get a text with this same link: ${SITE_HOST}/my-draft`;
         const sid = await sendDraftSms(phone, body);
         return { success: true as const, sid };
       } catch (error) { asError(error); }
