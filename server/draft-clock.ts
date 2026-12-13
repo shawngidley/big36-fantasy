@@ -1,3 +1,4 @@
+import { DRAFT_CLOCK_MS } from "../shared/league-config";
 import { supabaseRest, q } from "./supabase";
 import { inauguralDraftWindow } from "../shared/draft-schedule";
 import { notifyOwnerWhenUpcomingPickSafely } from "./draft-alerts";
@@ -34,7 +35,7 @@ export async function activateNextPendingTurn(now: Date, window: ReturnType<type
     await supabaseRest("b36_draft_state", { method: "PATCH", query: { id: `eq.true` }, body: { status: "PAUSED", active_position: null, updated_at: now.toISOString(), updated_by_open_id: "system:round-boundary" } });
     return { nextPick: null, expiresAt: undefined, deferred: "next-round-on-later-draft-day" as string | undefined };
   }
-  const expiresAt = new Date(now.getTime() + 600_000).toISOString();
+  const expiresAt = new Date(now.getTime() + DRAFT_CLOCK_MS).toISOString();
   const activated = await supabaseRest<DraftTurnRow[]>("b36_draft_turns", { method: "PATCH", query: { id: `eq.${next.id}`, status: "eq.PENDING" }, prefer: "return=representation", body: { status: "ACTIVE", expires_at: expiresAt } });
   if (!activated[0]) return { nextPick: null, expiresAt: undefined, deferred: undefined }; // another process already claimed it — fine, nothing more to do
   await notifyOwnerWhenUpcomingPickSafely(next.id);

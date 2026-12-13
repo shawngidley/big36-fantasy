@@ -1,4 +1,4 @@
-import { DIVISION_COUNT, DRAFT_OPEN_LABEL, DRAFT_ORDER_DATE, DRAFT_WINDOW_LABEL, DRAFT_WINDOW_SHORT_LABEL, LEAGUE_SIZE, OWNERS_PER_DIVISION, RESEARCH_SEASON, SEASON_LABEL } from "@shared/league-config";
+import { DIVISION_COUNT, DRAFT_CLOCK_LABEL, DRAFT_OPEN_LABEL, DRAFT_ORDER_DATE, DRAFT_WINDOW_LABEL, DRAFT_WINDOW_SHORT_LABEL, LEAGUE_SIZE, OWNERS_PER_DIVISION, RESEARCH_SEASON, SEASON_LABEL } from "@shared/league-config";
 import { inauguralDraftDays } from "@shared/draft-schedule";
 import { useState } from "react";
 import { CheckCircle2, CircleAlert, DollarSign, FilePenLine, Lightbulb, Newspaper, Pause, Pencil, Play, Plus, Radio, RotateCcw, ShieldCheck, Shuffle, Sparkles, TimerReset, Trash2, Undo2, UsersRound } from "lucide-react";
@@ -96,7 +96,7 @@ export default function Commissioner() {
     reader.readAsDataURL(file);
   };
   const orderDateLabel = new Date(`${DRAFT_ORDER_DATE}T12:00:00-05:00`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "America/New_York" });
-  const [bulkSmsMessage, setBulkSmsMessage] = useState(`🏈 36 Football — Day 2 of the draft is open! Rounds 3-4 run today, ${DRAFT_WINDOW_SHORT_LABEL} ET. You'll get a text 10 minutes before your pick — check your queue so you're ready to go. Good luck! 36football.com/my-draft`);
+  const [bulkSmsMessage, setBulkSmsMessage] = useState(`🏈 36 Football — Day 2 of the draft is open! Rounds 3-4 run today, ${DRAFT_WINDOW_SHORT_LABEL} ET. You'll get a text ${DRAFT_CLOCK_LABEL.replace('-', ' ').replace('minute', 'minutes').replace('second', 'seconds')} before your pick — check your queue so you're ready to go. Good luck! 36football.com/my-draft`);
   const [ideaForm, setIdeaForm] = useState({ title: "", season: "2027", content: "" });
   const [editingIdeaId, setEditingIdeaId] = useState<string | null>(null);
   const [expandedIdeaId, setExpandedIdeaId] = useState<string | null>(null);

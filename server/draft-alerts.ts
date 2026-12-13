@@ -1,3 +1,4 @@
+import { DRAFT_CLOCK_LABEL, SITE_HOST } from "../shared/league-config";
 import { supabaseRest } from "./supabase";
 
 export type DraftAlertStatus = "PENDING" | "SENT" | "SKIPPED" | "FAILED";
@@ -122,7 +123,7 @@ export async function notifyOwnerWhenUpcomingPick(activeTurnId?: string): Promis
     return { status: "SKIPPED", activeTurnId: active.id, recipientOwnerId: recipient.ownerId, detail: "no-phone" };
   }
 
-  const body = `🏈 36 Football — ON DECK: ${recipient.teamName}. The owner ahead is on the clock for Pick ${active.global_pick}. Your Pick ${recipient.globalPick} (Round ${recipient.roundNumber}) is next. You have this 10-minute clock to prepare: 36football.com/my-draft`;
+  const body = `🏈 36 Football — ON DECK: ${recipient.teamName}. The owner ahead is on the clock for Pick ${active.global_pick}. Your Pick ${recipient.globalPick} (Round ${recipient.roundNumber}) is next. You have this ${DRAFT_CLOCK_LABEL} clock to prepare: ${SITE_HOST}/my-draft`;
   try {
     const sid = await sendDraftSms(recipient.phoneE164, body);
     await updateDraftSmsAlert(alert.id, "SENT", { twilio_message_sid: sid, error_message: null, sent_at: new Date().toISOString() });

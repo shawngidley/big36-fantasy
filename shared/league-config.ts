@@ -82,6 +82,15 @@ export const INVITE_RULE: string = read("VITE_INVITE_RULE") ?? "Spots are offere
 export const PRIZE_STRUCTURE: "full" | "winner-take-all" = read("VITE_PRIZE_STRUCTURE") === "winner-take-all" ? "winner-take-all" : "full";
 export const ENTRY_FEE = readInt("VITE_ENTRY_FEE", 100);
 export const PRIZE_POT = LEAGUE_SIZE * ENTRY_FEE;
+// Pick clock. Whole seconds; default 600 (10 minutes). The b36_submit_serpentine_pick function in
+// the database reads b36_draft_state.clock_seconds for the turn it opens, so set both to the
+// same value for a deployment.
+export const DRAFT_CLOCK_SECONDS = readInt("VITE_DRAFT_CLOCK_SECONDS", 600);
+export const DRAFT_CLOCK_MS = DRAFT_CLOCK_SECONDS * 1000;
+export const DRAFT_CLOCK_LABEL = DRAFT_CLOCK_SECONDS % 60 === 0 ? `${DRAFT_CLOCK_SECONDS / 60}-minute` : `${DRAFT_CLOCK_SECONDS}-second`;
+// Public site address used in text messages (no trailing slash).
+export const SITE_URL: string = (read("VITE_SITE_URL") ?? "https://36football.com").replace(/\/$/, "");
+export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
 export const SIBLING_LEAGUE_LABEL: string = read("VITE_SIBLING_LEAGUE_LABEL") ?? "Playoffs";
 export const DRAFT_ORDER_DATE: string = read("VITE_DRAFT_ORDER_DATE") ?? previousDay(DRAFT_DAYS[0]!.dateKey);
 

@@ -187,3 +187,25 @@ describe("draft board round lists", () => {
     expect(config.DRAFT_PICK_COUNT).toBe(72);
   });
 });
+
+describe("pick clock", () => {
+  afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+  it("defaults to a 10-minute clock and the main site address", async () => {
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    expect(config.DRAFT_CLOCK_MS).toBe(600_000);
+    expect(config.DRAFT_CLOCK_LABEL).toBe("10-minute");
+    expect(config.SITE_HOST).toBe("36football.com");
+  });
+  it("runs a 5-minute clock on the playoff site and points texts at its own address", async () => {
+    vi.stubEnv("VITE_DRAFT_CLOCK_SECONDS", "300");
+    vi.stubEnv("VITE_SITE_URL", "https://playoff.36football.com/");
+    vi.resetModules();
+    const config = await import("../shared/league-config");
+    expect(config.DRAFT_CLOCK_MS).toBe(300_000);
+    expect(config.DRAFT_CLOCK_LABEL).toBe("5-minute");
+    expect(config.SITE_HOST).toBe("playoff.36football.com");
+    const { activateNextPendingTurn } = await import("./draft-clock");
+    expect(typeof activateNextPendingTurn).toBe("function");
+  });
+});

@@ -4,7 +4,7 @@ import { positions, scoringEventTypes, type Position } from "../../drizzle/schem
 import { getAllDraftSlots, getDraftLotterySchedule, getOwnerDraftBoard, getDraftOwnerState, getDraftSlotByGroup, getDraftResearchCatalog, getLeagueSnapshot, getOrClaimOwner, getPublicDraftLottery, getScoreEvent, getScoringRulesForEvent } from "../league-data";
 import { assertSchoolPositionAvailable, buildReversal, calculateEventScore, hasBalancedDraftAssignments, normalizeSchoolName } from "../league-scoring";
 import { buildSerpentineTurns } from "../serpentine-draft";
-import { DIVISION_COUNT, DRAFT_PICK_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
+import { DIVISION_COUNT, DRAFT_CLOCK_MS, DRAFT_PICK_COUNT, DRAFT_SCHOOL_POOL, INVITE_ONLY, INVITE_RULE, IS_POSTSEASON, LEAGUE_SIZE, OWNERS_PER_DIVISION, SEASON_TYPE, schoolIsInDraftPool } from "../../shared/league-config";
 import { assertInauguralDraftOrderCanBePublished, assertInauguralDraftRoundIsOpen, assertInauguralDraftWindow, inauguralDraftWindow } from "../../shared/draft-schedule";
 import { q, supabaseRest, supabaseRestAll, supabaseRpc } from "../supabase";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../_core/trpc";
@@ -1541,7 +1541,7 @@ export const leagueRouter = router({
         const pending = await supabaseRest<Array<{ id: string; round_number: number }>>("b36_draft_turns", { query: { select: "id,round_number", status: q.eq("PENDING"), order: "global_pick.asc", limit: "1" } });
         if (!pending[0]) throw new Error("Generate a serpentine draft order before opening the draft.");
         assertInauguralDraftRoundIsOpen(pending[0].round_number);
-        const now = new Date(); const expiresAt = new Date(now.getTime() + 600_000).toISOString();
+        const now = new Date(); const expiresAt = new Date(now.getTime() + DRAFT_CLOCK_MS).toISOString();
         await supabaseRest("b36_draft_turns", { method: "PATCH", query: { id: q.eq(pending[0].id) }, body: { status: "ACTIVE", opened_at: now.toISOString(), expires_at: expiresAt } });
         await supabaseRest("b36_draft_state", { method: "PATCH", query: { id: q.eq(true) }, body: { status: "OPEN", active_turn_id: pending[0].id, active_position: null, updated_at: now.toISOString(), updated_by_open_id: ctx.user.openId } });
         await notifyOwnerWhenUpcomingPickSafely(pending[0].id);
@@ -1690,9 +1690,9 @@ export const leagueRouter = router({
       await supabaseRest("b36_draft_state", { method: "PATCH", query: { id: q.eq(true) }, body: { status: input.status, active_position: input.status === "OPEN" ? input.activePosition : null, updated_at: new Date().toISOString(), updated_by_open_id: ctx.user.openId } });
       if (input.status === "OPEN") {
         // Resuming from a pause (or starting fresh): give any turn that's already ACTIVE a brand-new
-        // 10-minute clock, so time that passed while the draft was paused doesn't silently count against
+        // pick clock, so time that passed while the draft was paused doesn't silently count against
         // the owner currently on the clock.
-        const freshExpiresAt = new Date(Date.now() + 600_000).toISOString();
+        const freshExpiresAt = new Date(Date.now() + DRAFT_CLOCK_MS).toISOString();
         await supabaseRest("b36_draft_turns", { method: "PATCH", query: { status: q.eq("ACTIVE") }, body: { expires_at: freshExpiresAt, opened_at: new Date().toISOString() } });
       }
       await supabaseRest("b36_audit_events", { method: "POST", body: { actor_open_id: ctx.user.openId, action: "SET_DRAFT_STATE", entity_type: "b36_draft_state", detail: { status: input.status, active_position: input.activePosition } } });

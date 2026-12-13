@@ -1,5 +1,5 @@
 import { inauguralDraftDayForRound, inauguralDraftDays } from "../shared/draft-schedule";
-import { DRAFT_ROUND_COUNT, LEAGUE_SIZE } from "../shared/league-config";
+import { DRAFT_CLOCK_MS, DRAFT_ROUND_COUNT, LEAGUE_SIZE } from "../shared/league-config";
 
 export type SerpentineTurn = {
   globalPick: number;
@@ -33,7 +33,7 @@ export function resolveExpiredActiveTurn(turns: DraftTurnState[], now = new Date
   const next = turns.filter(turn => turn.status === "PENDING").sort((a, b) => a.globalPick - b.globalPick)[0];
   return turns.map(turn => {
     if (turn.globalPick === active.globalPick) return { ...turn, status: "SKIPPED" as const };
-    if (next && turn.globalPick === next.globalPick) return { ...turn, status: "ACTIVE" as const, expiresAt: new Date(now.getTime() + 600_000).toISOString() };
+    if (next && turn.globalPick === next.globalPick) return { ...turn, status: "ACTIVE" as const, expiresAt: new Date(now.getTime() + DRAFT_CLOCK_MS).toISOString() };
     return turn;
   });
 }
